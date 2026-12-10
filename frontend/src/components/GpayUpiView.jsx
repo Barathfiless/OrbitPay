@@ -1,0 +1,1643 @@
+import { useState, useEffect, useCallback, useRef } from 'react'
+import {
+  QrCode,
+  Send,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Copy,
+  Check,
+  Smartphone,
+  Landmark,
+  Search,
+  MessageCircle,
+  History,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  ShieldCheck,
+  ScanLine,
+  HandCoins,
+  Banknote,
+  X,
+  RefreshCw,
+  ArrowRight,
+  Lock,
+  Upload,
+} from 'lucide-react'
+import toast from 'react-hot-toast'
+import QrCodeSvg from './QrCodeSvg.jsx'
+import Spinner from './Spinner.jsx'
+import {
+  getMyUpiProfile,
+  getUpiBanks,
+  setupUpi,
+  resolveUpiRecipient,
+  getUpiContacts,
+  getUpiConversation,
+  sendUpiChatText,
+  payViaUpi,
+  requestViaUpi,
+  approveMoneyRequest,
+  declineMoneyRequest,
+} from '../api/customer'
+import { notifyPortalNotificationsUpdated } from '../api/notifications'
+
+function generateUUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    const v = c === 'x' ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
+}
+
+function getInitials(name) {
+  if (!name) return 'U'
+  const parts = name.trim().split(/\s+/)
+  return parts.length >= 2
+    ? (parts[0][0] + parts[1][0]).toUpperCase()
+    : parts[0].slice(0, 2).toUpperCase()
+}
+
+function formatTime(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+}
+
+function formatDateTime(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+const AVATAR_TONES = [
+  'bg-[#EEF2FF] text-[#1C48F2]',
+  'bg-[#ECFDF5] text-[#059669]',
+  'bg-[#F0FDFA] text-[#0F766E]',
+  'bg-[#FEF3C7] text-[#B45309]',
+  'bg-[#EFF6FF] text-[#1D4ED8]',
+]
+
+function avatarTone(name) {
+  let sum = 0
+  for (let i = 0; i < (name || '').length; i++) sum += name.charCodeAt(i)
+  return AVATAR_TONES[sum % AVATAR_TONES.length]
+}
+
+export default function GpayUpiView({
+  profile,
+  wallet,
+  transfers = [],
+  onOpenBankDirectory,
+  onOpenSettings,
+  onDataChanged,
+}) {
+  const [upiProfile, setUpiProfile] = useState(null)
+  const [upiBanks, setUpiBanks] = useState([])
+  const [contacts, setContacts] = useState([])
+  const [loadingUpi, setLoadingUpi] = useState(true)
+  const [showSetup, setShowSetup] = useState(false)
+
+  // Setup state (1st time UPI Creator)
+  const [phoneInput, setPhoneInput] = useState('')
+  const [selectedBankId, setSelectedBankId] = useState(null)
+  const [activating, setActivating] = useState(false)
+
+  // Active workspace tabs
+  const [subTab, setSubTab] = useState('chats') // 'chats' | 'history' | 'qr'
+  const [copiedId, setCopiedId] = useState(false)
+
+  // People & Chats state
+  const [contactSearch, setContactSearch] = useState('')
+  const [activePeer, setActivePeer] = useState(null)
+  const [threadItems, setThreadItems] = useState([])
+  const [loadingThread, setLoadingThread] = useState(false)
+  const [chatText, setChatText] = useState('')
+  const [sendingText, setSendingText] = useState(false)
+
+  // Chat inline Pay / Request composer state
+  const [composerMode, setComposerMode] = useState(null) // null | 'pay' | 'request'
+  const [inlineAmount, setInlineAmount] = useState('')
+  const [inlineNote, setInlineNote] = useState('')
+  const [inlinePin, setInlinePin] = useState('')
+  const [submittingInline, setSubmittingInline] = useState(false)
+
+  // Approving incoming pending collect request in chat
+  const [payingReqId, setPayingReqId] = useState(null)
+  const [reqPin, setReqPin] = useState('')
+  const [processingReqId, setProcessingReqId] = useState(null)
+
+  // Modals: Quick Pay / Scan QR / My QR
+  const [showQrModal, setShowQrModal] = useState(false)
+  const [quickModal, setQuickModal] = useState(null) // null | 'pay' | 'request' | 'scan'
+  const [quickRecipient, setQuickRecipient] = useState('')
+  const [resolvedPeer, setResolvedPeer] = useState(null)
+  const [resolvingPeer, setResolvingPeer] = useState(false)
+  const [quickAmount, setQuickAmount] = useState('')
+  const [quickNote, setQuickNote] = useState('')
+  const [quickPin, setQuickPin] = useState('')
+  const [submittingQuick, setSubmittingQuick] = useState(false)
+  const [qrInputText, setQrInputText] = useState('')
+
+  const threadEndRef = useRef(null)
+
+  const loadUpiState = useCallback(async () => {
+    setLoadingUpi(true)
+    try {
+      const [meData, banksData, contactsData] = await Promise.all([
+        getMyUpiProfile(),
+        getUpiBanks(),
+        getUpiContacts(),
+      ])
+      const activeProfile = meData?.registered ? meData.profile : null
+      setUpiProfile(activeProfile)
+      setUpiBanks(Array.isArray(banksData) ? banksData : [])
+      const contactList = Array.isArray(contactsData) ? contactsData : []
+      setContacts(contactList)
+
+      if (!activeProfile) {
+        setShowSetup(true)
+        if (profile?.phoneNumber && !phoneInput) {
+          setPhoneInput(profile.phoneNumber)
+        }
+        const preferredBank =
+          banksData.find((b) => b.accountApproved) || banksData[0] || null
+        if (preferredBank && !selectedBankId) {
+          setSelectedBankId(preferredBank.bankId)
+        }
+      } else {
+        setShowSetup(false)
+      }
+
+      if (contactList.length > 0) {
+        setActivePeer((prev) => {
+          if (!prev) return contactList[0]
+          return contactList.find((c) => c.userId === prev.userId) || contactList[0]
+        })
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load UPI workspace')
+    } finally {
+      setLoadingUpi(false)
+    }
+  }, [profile?.phoneNumber])
+
+  useEffect(() => {
+    loadUpiState()
+  }, [loadUpiState])
+
+  const loadThread = useCallback(async (peerId) => {
+    if (!peerId) return
+    setLoadingThread(true)
+    try {
+      const data = await getUpiConversation(peerId)
+      setThreadItems(Array.isArray(data) ? data : [])
+    } catch {
+      setThreadItems([])
+    } finally {
+      setLoadingThread(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (activePeer?.userId && upiProfile && !showSetup) {
+      loadThread(activePeer.userId)
+    }
+  }, [activePeer?.userId, upiProfile, showSetup, loadThread])
+
+  useEffect(() => {
+    if (threadItems.length > 0 && threadEndRef.current) {
+      threadEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+  }, [threadItems.length])
+
+  // Periodic refresh for GPay live chats when viewing Chats tab
+  useEffect(() => {
+    if (!upiProfile || showSetup || subTab !== 'chats' || !activePeer?.userId) return
+    const timer = setInterval(() => {
+      loadThread(activePeer.userId)
+    }, 8000)
+    return () => clearInterval(timer)
+  }, [upiProfile, showSetup, subTab, activePeer?.userId, loadThread])
+
+  const handleCopyUpiId = async () => {
+    if (!upiProfile?.upiId) return
+    try {
+      await navigator.clipboard.writeText(upiProfile.upiId)
+      setCopiedId(true)
+      toast.success('UPI ID copied')
+      setTimeout(() => setCopiedId(false), 1800)
+    } catch {
+      toast.error('Copy failed')
+    }
+  }
+
+  const handleActivateUpi = async (e) => {
+    e.preventDefault()
+    if (!phoneInput.trim()) {
+      toast.error('Enter your phone number linked to your bank account')
+      return
+    }
+    if (!selectedBankId) {
+      toast.error('Select a bank to link with UPI')
+      return
+    }
+    setActivating(true)
+    try {
+      const created = await setupUpi(selectedBankId, phoneInput.trim())
+      setUpiProfile(created)
+      setShowSetup(false)
+      notifyPortalNotificationsUpdated()
+      toast.success(`UPI Activated: ${created.upiId}`)
+      loadUpiState()
+      onDataChanged?.()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Phone & bank account verification failed')
+    } finally {
+      setActivating(false)
+    }
+  }
+
+  const handleSendChat = async (e) => {
+    e.preventDefault()
+    if (!activePeer?.userId || !chatText.trim()) return
+    setSendingText(true)
+    try {
+      const sent = await sendUpiChatText(activePeer.userId, chatText.trim())
+      setThreadItems((prev) => [...prev, sent])
+      setChatText('')
+      notifyPortalNotificationsUpdated()
+      getUpiContacts().then((c) => setContacts(Array.isArray(c) ? c : [])).catch(() => {})
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send message')
+    } finally {
+      setSendingText(false)
+    }
+  }
+
+  const handleInlineSubmit = async (e) => {
+    e.preventDefault()
+    if (!activePeer?.userId || !composerMode) return
+    const amt = parseFloat(inlineAmount)
+    if (!amt || amt < 1) {
+      toast.error('Enter a valid amount (minimum ₹1.00)')
+      return
+    }
+    if (composerMode === 'pay' && (!inlinePin || inlinePin.length < 4)) {
+      toast.error('Enter your 4-6 digit transaction PIN')
+      return
+    }
+
+    setSubmittingInline(true)
+    try {
+      const amountMinor = Math.round(amt * 100)
+      if (composerMode === 'pay') {
+        await payViaUpi(
+          {
+            peerUserId: activePeer.userId,
+            amountMinor,
+            note: inlineNote.trim() || `UPI Payment to ${activePeer.displayName}`,
+            pin: inlinePin,
+          },
+          generateUUID()
+        )
+        toast.success(`Paid ₹${amt.toLocaleString('en-IN')} to ${activePeer.displayName}`)
+      } else {
+        await requestViaUpi({
+          peerUserId: activePeer.userId,
+          amountMinor,
+          note: inlineNote.trim() || `Payment request from ${profile?.displayName || 'User'}`,
+        })
+        toast.success(`Requested ₹${amt.toLocaleString('en-IN')} from ${activePeer.displayName}`)
+      }
+      setComposerMode(null)
+      setInlineAmount('')
+      setInlineNote('')
+      setInlinePin('')
+      notifyPortalNotificationsUpdated()
+      loadThread(activePeer.userId)
+      loadUpiState()
+      onDataChanged?.()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'UPI action failed')
+    } finally {
+      setSubmittingInline(false)
+    }
+  }
+
+  const handleApproveRequest = async (requestId) => {
+    if (!reqPin || reqPin.length < 4) {
+      toast.error('Enter your 4-6 digit transaction PIN')
+      return
+    }
+    setProcessingReqId(requestId)
+    try {
+      await approveMoneyRequest(requestId, reqPin, generateUUID())
+      toast.success('Money request paid!')
+      setPayingReqId(null)
+      setReqPin('')
+      notifyPortalNotificationsUpdated()
+      loadThread(activePeer?.userId)
+      onDataChanged?.()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Payment failed')
+    } finally {
+      setProcessingReqId(null)
+    }
+  }
+
+  const handleDeclineRequest = async (requestId) => {
+    setProcessingReqId(requestId)
+    try {
+      await declineMoneyRequest(requestId)
+      toast.success('Request declined')
+      notifyPortalNotificationsUpdated()
+      loadThread(activePeer?.userId)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to decline request')
+    } finally {
+      setProcessingReqId(null)
+    }
+  }
+
+  const handleResolveRecipient = async (queryVal) => {
+    const q = (queryVal ?? quickRecipient).trim()
+    if (!q) return
+    setResolvingPeer(true)
+    try {
+      const res = await resolveUpiRecipient(q)
+      setResolvedPeer(res)
+      if (quickModal === 'scan') {
+        setQuickRecipient(res.upiId || res.paymentId)
+        setQuickModal('pay')
+      }
+      toast.success(`Verified recipient: ${res.displayName}`)
+    } catch (err) {
+      setResolvedPeer(null)
+      toast.error(err.response?.data?.message || 'Recipient UPI / phone / email not found')
+    } finally {
+      setResolvingPeer(false)
+    }
+  }
+
+  const handleQrImageScan = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
+      try {
+        const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
+        const bitmap = await createImageBitmap(file)
+        const barcodes = await detector.detect(bitmap)
+        if (barcodes.length > 0 && barcodes[0].rawValue) {
+          setQrInputText(barcodes[0].rawValue)
+          await handleResolveRecipient(barcodes[0].rawValue)
+          return
+        }
+      } catch {
+        // fallback message below
+      }
+    }
+    toast.error('Could not decode QR image automatically in this browser. Paste the QR / UPI ID string below.')
+  }
+
+  const handleQuickSubmit = async (e) => {
+    e.preventDefault()
+    if (!quickRecipient.trim()) {
+      toast.error('Enter UPI ID, phone number, email, or QR payload')
+      return
+    }
+    const amt = parseFloat(quickAmount)
+    if (!amt || amt < 1) {
+      toast.error('Enter valid amount (minimum ₹1.00)')
+      return
+    }
+    if (quickModal === 'pay' && (!quickPin || quickPin.length < 4)) {
+      toast.error('Enter your 4-6 digit transaction PIN')
+      return
+    }
+    setSubmittingQuick(true)
+    try {
+      const amountMinor = Math.round(amt * 100)
+      if (quickModal === 'pay') {
+        await payViaUpi(
+          {
+            recipient: quickRecipient.trim(),
+            amountMinor,
+            note: quickNote.trim() || 'OrbitPay UPI Payment',
+            pin: quickPin,
+          },
+          generateUUID()
+        )
+        toast.success(`₹${amt.toLocaleString('en-IN')} paid via UPI`)
+      } else {
+        await requestViaUpi({
+          recipient: quickRecipient.trim(),
+          amountMinor,
+          note: quickNote.trim() || 'OrbitPay UPI Collect Request',
+        })
+        toast.success(`Collect request for ₹${amt.toLocaleString('en-IN')} sent`)
+      }
+      setQuickModal(null)
+      setQuickRecipient('')
+      setResolvedPeer(null)
+      setQuickAmount('')
+      setQuickNote('')
+      setQuickPin('')
+      notifyPortalNotificationsUpdated()
+      loadUpiState()
+      if (activePeer?.userId) loadThread(activePeer.userId)
+      onDataChanged?.()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'UPI transaction failed')
+    } finally {
+      setSubmittingQuick(false)
+    }
+  }
+
+  const filteredContacts = contacts.filter((c) => {
+    const q = contactSearch.trim().toLowerCase()
+    if (!q) return true
+    return (
+      c.displayName?.toLowerCase().includes(q) ||
+      c.upiId?.toLowerCase().includes(q) ||
+      c.phoneNumber?.toLowerCase().includes(q) ||
+      c.email?.toLowerCase().includes(q) ||
+      c.paymentId?.toLowerCase().includes(q)
+    )
+  })
+
+  if (loadingUpi) {
+    return (
+      <div className="panel p-12 text-center space-y-3">
+        <Spinner size={28} />
+        <p className="text-sm text-[#6B7280]">Loading UPI profile & bank links...</p>
+      </div>
+    )
+  }
+
+  // ─── 1ST-TIME UPI CREATOR / RE-LINK FLOW ──────────────────────────────────
+  if (!upiProfile || showSetup) {
+    return (
+      <div className="max-w-3xl mx-auto space-y-6">
+        <div className="panel p-6 sm:p-8 space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E5E7EB] pb-5">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FF] text-[#1C48F2] px-3 py-1 text-xs font-semibold">
+                <Smartphone size={13} />
+                First-Time UPI Setup
+              </span>
+              <h2 className="text-2xl font-bold text-[#111827] mt-2">
+                {upiProfile ? 'Switch Linked Bank & Regenerate UPI ID' : 'Create Your OrbitPay UPI ID'}
+              </h2>
+              <p className="text-sm text-[#4B5563] mt-1">
+                Enter your registered phone number and choose your bank. OrbitPay checks that both your
+                phone number and an approved bank account are linked before activating UPI and generating your QR code.
+              </p>
+            </div>
+            {upiProfile && (
+              <button
+                type="button"
+                onClick={() => setShowSetup(false)}
+                className="btn-secondary text-sm py-2 px-4"
+              >
+                Back to UPI Home
+              </button>
+            )}
+          </div>
+
+          <form onSubmit={handleActivateUpi} className="space-y-6">
+            {/* Step 1: Phone Number */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="section-label">
+                  1. Mobile Number Linked with Bank
+                </label>
+                {onOpenSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenSettings}
+                    className="text-xs font-semibold text-[#1C48F2] hover:underline"
+                  >
+                    Manage Mobile in Settings
+                  </button>
+                )}
+              </div>
+              <div className="relative">
+                <Smartphone
+                  size={18}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7280]"
+                />
+                <input
+                  type="tel"
+                  className="input-field pl-10"
+                  placeholder="Enter the mobile number submitted in your bank KYC"
+                  value={phoneInput}
+                  onChange={(e) => setPhoneInput(e.target.value)}
+                />
+              </div>
+              <p className="text-xs text-[#6B7280]">
+                Must match the phone number registered with your selected bank account.
+              </p>
+            </div>
+
+            {/* Step 2: Select Existing Bank */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="section-label">2. Select Existing Partner Bank</label>
+                <span className="text-xs text-[#6B7280]">
+                  {upiBanks.length} bank{upiBanks.length === 1 ? '' : 's'} available
+                </span>
+              </div>
+
+              {upiBanks.length === 0 ? (
+                <div className="p-6 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] text-center space-y-2">
+                  <p className="text-sm font-medium text-[#111827]">
+                    No approved banks are currently listed on the network.
+                  </p>
+                  <p className="text-xs text-[#6B7280]">
+                    Ask Bank Management to submit an institution and Super Admin to approve it.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {upiBanks.map((bank) => {
+                    const isSelected = selectedBankId === bank.bankId
+                    return (
+                      <button
+                        key={bank.bankId}
+                        type="button"
+                        onClick={() => setSelectedBankId(bank.bankId)}
+                        className={`text-left p-4 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
+                          isSelected
+                            ? 'border-[#1C48F2] bg-[#F4F7FF] ring-2 ring-[#1C48F2]/15'
+                            : 'border-[#E5E7EB] bg-white hover:border-[#9CA3AF]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                                isSelected
+                                  ? 'bg-[#1C48F2] text-white'
+                                  : 'bg-[#F3F4F6] text-[#374151]'
+                              }`}
+                            >
+                              <Landmark size={18} />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-base font-semibold text-[#111827] truncate">
+                                {bank.bankName}
+                              </p>
+                              <p className="text-xs text-[#6B7280] truncate">
+                                {bank.organizationEmail}
+                              </p>
+                            </div>
+                          </div>
+                          {isSelected && (
+                            <CheckCircle2 size={18} className="text-[#1C48F2] flex-shrink-0" />
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5E7EB]/80">
+                          {bank.accountApproved ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] px-2.5 py-0.5 text-xs font-semibold">
+                              <CheckCircle2 size={12} />
+                              Account {bank.accountNumber}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] px-2.5 py-0.5 text-xs font-semibold">
+                              <Clock size={12} />
+                              No approved account
+                            </span>
+                          )}
+
+                          {bank.accountApproved && (
+                            <span className="text-xs text-[#6B7280]">
+                              {bank.hasLinkedPhone
+                                ? `Phone: ${bank.linkedPhoneMasked}`
+                                : 'No phone linked'}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            {selectedBankId &&
+              upiBanks.find((b) => b.bankId === selectedBankId && !b.accountApproved) && (
+                <div className="p-4 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-[#92400E]">
+                    You do not have an approved bank account at this bank yet. Verification will require
+                    an approved account linked to your phone number.
+                  </p>
+                  {onOpenBankDirectory && (
+                    <button
+                      type="button"
+                      onClick={onOpenBankDirectory}
+                      className="btn-secondary text-xs py-1.5 px-3"
+                    >
+                      Apply in Home
+                    </button>
+                  )}
+                </div>
+              )}
+
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-[#6B7280]">
+                <ShieldCheck size={16} className="text-[#0FA89A]" />
+                <span>Verifies bank account & phone link before issuing UPI ID and QR code</span>
+              </div>
+              <button
+                type="submit"
+                disabled={activating || upiBanks.length === 0}
+                className="btn-primary py-3 px-6 text-sm font-semibold"
+              >
+                {activating ? (
+                  <Spinner size={16} color="white" />
+                ) : (
+                  <>
+                    <span>Verify & Activate UPI</span>
+                    <ArrowRight size={15} />
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    )
+  }
+
+  // ─── ACTIVE GPAY UPI WORKSPACE ────────────────────────────────────────────
+  return (
+    <div className="space-y-6">
+      {/* Top GPay Identity Hero Card */}
+      <div className="msci-hero-bg text-white rounded-2xl p-6 sm:p-7 border border-white/10 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0FA89A]/20 text-[#2DD4BF] border border-[#0FA89A]/35 px-3 py-1 text-xs font-semibold">
+                <CheckCircle2 size={13} />
+                UPI Active
+              </span>
+              <span className="text-xs text-white/75">
+                {upiProfile.bankName} • A/C {upiProfile.accountNumber}
+              </span>
+              <span className="text-xs text-white/60">
+                Phone: {upiProfile.phoneNumber}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div>
+                <p className="text-xs uppercase tracking-[0.08em] text-white/60">
+                  Your OrbitPay UPI ID
+                </p>
+                <div className="flex items-center gap-2.5 mt-0.5">
+                  <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                    {upiProfile.upiId}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={handleCopyUpiId}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 text-white px-3 py-1 text-xs font-medium transition-colors"
+                  >
+                    {copiedId ? <Check size={13} className="text-[#2DD4BF]" /> : <Copy size={13} />}
+                    <span>{copiedId ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 pt-1 text-sm text-white/80">
+              <span>
+                Available Balance:{' '}
+                <strong className="text-white tabular-nums">
+                  {wallet?.formattedBalance || '₹0.00'}
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowSetup(true)}
+                className="text-xs font-semibold text-[#2DD4BF] hover:underline"
+              >
+                Switch Linked Bank
+              </button>
+            </div>
+          </div>
+
+          {/* GPay Quick Actions */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setResolvedPeer(null)
+                setQuickRecipient('')
+                setQuickAmount('')
+                setQuickNote('')
+                setQuickPin('')
+                setQuickModal('pay')
+              }}
+              className="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-[#1C48F2] hover:bg-[#1538C7] text-white px-4 py-3.5 text-xs font-semibold transition-colors"
+            >
+              <Send size={18} />
+              <span>Pay UPI / Phone</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setResolvedPeer(null)
+                setQuickRecipient('')
+                setQuickAmount('')
+                setQuickNote('')
+                setQuickModal('request')
+              }}
+              className="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white px-4 py-3.5 text-xs font-semibold transition-colors"
+            >
+              <HandCoins size={18} className="text-[#2DD4BF]" />
+              <span>Request Money</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setQrInputText('')
+                setResolvedPeer(null)
+                setQuickModal('scan')
+              }}
+              className="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white px-4 py-3.5 text-xs font-semibold transition-colors"
+            >
+              <ScanLine size={18} className="text-[#2DD4BF]" />
+              <span>Scan / Pay QR</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowQrModal(true)}
+              className="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white px-4 py-3.5 text-xs font-semibold transition-colors"
+            >
+              <QrCode size={18} className="text-[#2DD4BF]" />
+              <span>My QR Code</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Sub-navigation Bar (People & Chats | Payment History | My QR & Bank) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-full bg-white p-1 border border-[#E5E7EB]">
+          {[
+            { id: 'chats', label: 'People & Chats', icon: MessageCircle },
+            { id: 'history', label: `Payment History (${transfers.length})`, icon: History },
+            { id: 'qr', label: 'My QR & Bank', icon: QrCode },
+          ].map((tab) => {
+            const Icon = tab.icon
+            const active = subTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSubTab(tab.id)}
+                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                  active
+                    ? 'bg-[#1C48F2] text-white'
+                    : 'text-[#4B5563] hover:text-[#111827]'
+                }`}
+              >
+                <Icon size={15} />
+                <span>{tab.label}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            loadUpiState()
+            if (activePeer?.userId) loadThread(activePeer.userId)
+          }}
+          className="btn-secondary py-2 px-4 text-xs"
+        >
+          <RefreshCw size={13} />
+          <span>Sync Chats</span>
+        </button>
+      </div>
+
+      {/* ─── TAB 1: GPAY PEOPLE & CHATS ─────────────────────────────────────── */}
+      {subTab === 'chats' && (
+        <div className="space-y-5">
+          {/* GPay Horizontal People Strip */}
+          {contacts.length > 0 && (
+            <div className="panel p-4">
+              <p className="section-label mb-3">People on OrbitPay</p>
+              <div className="flex items-center gap-4 overflow-x-auto pb-1">
+                {contacts.slice(0, 12).map((c) => {
+                  const selected = activePeer?.userId === c.userId
+                  return (
+                    <button
+                      key={c.userId}
+                      type="button"
+                      onClick={() => {
+                        setActivePeer(c)
+                        setComposerMode(null)
+                      }}
+                      className="flex flex-col items-center gap-1.5 min-w-[74px] group"
+                    >
+                      <div
+                        className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-sm transition-all ${avatarTone(
+                          c.displayName
+                        )} ${
+                          selected
+                            ? 'ring-2 ring-[#1C48F2] ring-offset-2 scale-105'
+                            : 'group-hover:scale-105'
+                        }`}
+                      >
+                        {getInitials(c.displayName)}
+                      </div>
+                      <span
+                        className={`text-xs truncate max-w-[76px] ${
+                          selected ? 'font-bold text-[#1C48F2]' : 'font-medium text-[#374151]'
+                        }`}
+                      >
+                        {c.displayName.split(' ')[0]}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Split Chat & Payment Thread */}
+          <div className="panel overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
+            {/* Contacts Column */}
+            <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#E5E7EB] flex flex-col bg-[#F9FAFB]">
+              <div className="p-4 border-b border-[#E5E7EB] bg-white">
+                <div className="relative">
+                  <Search
+                    size={15}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7280]"
+                  />
+                  <input
+                    type="text"
+                    className="input-field pl-9 py-2 text-sm"
+                    placeholder="Search name, UPI ID, or phone..."
+                    value={contactSearch}
+                    onChange={(e) => setContactSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto divide-y divide-[#E5E7EB] max-h-[480px]">
+                {filteredContacts.length === 0 ? (
+                  <div className="p-6 text-center text-sm text-[#6B7280]">
+                    No matching contacts found. Register another Customer account or use Pay UPI ID / Phone above.
+                  </div>
+                ) : (
+                  filteredContacts.map((c) => {
+                    const selected = activePeer?.userId === c.userId
+                    return (
+                      <button
+                        key={c.userId}
+                        type="button"
+                        onClick={() => {
+                          setActivePeer(c)
+                          setComposerMode(null)
+                        }}
+                        className={`w-full text-left px-4 py-3.5 flex items-center gap-3 transition-colors ${
+                          selected ? 'bg-[#EEF2FF]' : 'bg-white hover:bg-[#F9FAFB]'
+                        }`}
+                      >
+                        <div
+                          className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${avatarTone(
+                            c.displayName
+                          )}`}
+                        >
+                          {getInitials(c.displayName)}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm font-semibold text-[#111827] truncate">
+                              {c.displayName}
+                            </p>
+                            {c.lastActivityAt && (
+                              <span className="text-[11px] text-[#6B7280] flex-shrink-0">
+                                {formatTime(c.lastActivityAt)}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-[#6B7280] truncate mt-0.5">
+                            {c.lastMessage || c.upiId || c.paymentId}
+                          </p>
+                        </div>
+                      </button>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* Active Conversation Column */}
+            <div className="lg:col-span-8 flex flex-col bg-white">
+              {!activePeer ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-2">
+                  <MessageCircle size={32} className="text-[#9CA3AF]" />
+                  <p className="text-base font-semibold text-[#111827]">
+                    Select a person to pay or chat
+                  </p>
+                  <p className="text-sm text-[#6B7280] max-w-sm">
+                    Every UPI payment, collect request, and text message appears together inside a single GPay thread.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Contact Header */}
+                  <div className="px-5 py-4 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3 bg-white">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-11 h-11 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${avatarTone(
+                          activePeer.displayName
+                        )}`}
+                      >
+                        {getInitials(activePeer.displayName)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-base font-bold text-[#111827] truncate">
+                          {activePeer.displayName}
+                        </p>
+                        <p className="text-xs text-[#6B7280] truncate">
+                          {activePeer.upiId || activePeer.paymentId}
+                          {activePeer.bankName ? ` • ${activePeer.bankName}` : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setComposerMode(composerMode === 'pay' ? null : 'pay')
+                        }
+                        className="btn-primary py-2 px-4 text-xs"
+                      >
+                        <Send size={13} />
+                        <span>Pay</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setComposerMode(composerMode === 'request' ? null : 'request')
+                        }
+                        className="btn-secondary py-2 px-4 text-xs"
+                      >
+                        <HandCoins size={13} />
+                        <span>Request</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Unified Chat + Payments Timeline */}
+                  <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#F8FAFC] max-h-[420px]">
+                    {loadingThread && threadItems.length === 0 ? (
+                      <div className="py-12 text-center text-sm text-[#6B7280]">
+                        Loading conversation...
+                      </div>
+                    ) : threadItems.length === 0 ? (
+                      <div className="py-12 text-center space-y-2">
+                        <p className="text-sm font-medium text-[#111827]">
+                          Start a conversation with {activePeer.displayName}
+                        </p>
+                        <p className="text-xs text-[#6B7280]">
+                          Send a message, pay via UPI, or request money right here.
+                        </p>
+                      </div>
+                    ) : (
+                      threadItems.map((item) => {
+                        const alignClass = item.fromMe ? 'justify-end' : 'justify-start'
+
+                        if (item.itemType === 'TEXT') {
+                          return (
+                            <div key={item.id} className={`flex ${alignClass}`}>
+                              <div
+                                className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
+                                  item.fromMe
+                                    ? 'bg-[#1C48F2] text-white rounded-br-sm'
+                                    : 'bg-white text-[#111827] border border-[#E5E7EB] rounded-bl-sm'
+                                }`}
+                              >
+                                <p className="leading-relaxed">{item.text}</p>
+                                <p
+                                  className={`text-[11px] mt-1 text-right ${
+                                    item.fromMe ? 'text-white/70' : 'text-[#6B7280]'
+                                  }`}
+                                >
+                                  {formatTime(item.createdAt)}
+                                </p>
+                              </div>
+                            </div>
+                          )
+                        }
+
+                        if (item.itemType === 'PAYMENT') {
+                          return (
+                            <div key={item.id} className={`flex ${alignClass}`}>
+                              <div className="w-72 rounded-2xl bg-white border border-[#E5E7EB] p-4 shadow-sm space-y-2.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4B5563]">
+                                    <Banknote size={15} className="text-[#059669]" />
+                                    {item.fromMe
+                                      ? `Payment to ${activePeer.displayName.split(' ')[0]}`
+                                      : `Payment to you`}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669]">
+                                    <CheckCircle2 size={13} />
+                                    {item.status}
+                                  </span>
+                                </div>
+                                <p className="text-2xl font-bold text-[#111827] tabular-nums">
+                                  {item.formattedAmount}
+                                </p>
+                                {item.text && (
+                                  <p className="text-xs text-[#4B5563] bg-[#F9FAFB] rounded-lg px-2.5 py-1.5">
+                                    {item.text}
+                                  </p>
+                                )}
+                                <div className="flex items-center justify-between text-[11px] text-[#6B7280] pt-1 border-t border-[#F3F4F6]">
+                                  <span>{item.referenceId}</span>
+                                  <span>{formatDateTime(item.createdAt)}</span>
+                                </div>
+                              </div>
+                            </div>
+                          )
+                        }
+
+                        // MONEY REQUEST CARD IN CHAT
+                        const isIncomingPending = !item.fromMe && item.status === 'PENDING'
+                        return (
+                          <div key={item.id} className={`flex ${alignClass}`}>
+                            <div className="w-72 max-w-full rounded-2xl bg-white border border-[#E5E7EB] p-4 shadow-sm space-y-2.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4B5563]">
+                                  <HandCoins size={15} className="text-[#D97706]" />
+                                  {item.fromMe ? 'You requested' : 'Requested from you'}
+                                </span>
+                                <span
+                                  className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                                    item.status === 'APPROVED'
+                                      ? 'bg-[#ECFDF5] text-[#059669]'
+                                      : item.status === 'DECLINED'
+                                      ? 'bg-[#FEF2F2] text-[#DC2626]'
+                                      : 'bg-[#FFFBEB] text-[#B45309]'
+                                  }`}
+                                >
+                                  {item.status}
+                                </span>
+                              </div>
+                              <p className="text-2xl font-bold text-[#111827] tabular-nums">
+                                {item.formattedAmount}
+                              </p>
+                              {item.text && (
+                                <p className="text-xs text-[#4B5563] bg-[#F9FAFB] rounded-lg px-2.5 py-1.5">
+                                  {item.text}
+                                </p>
+                              )}
+
+                              {isIncomingPending && payingReqId === item.requestId && (
+                                <div className="space-y-2 pt-1">
+                                  <input
+                                    type="password"
+                                    maxLength={6}
+                                    className="input-field py-2 text-sm"
+                                    placeholder="Enter 4-6 digit PIN"
+                                    value={reqPin}
+                                    onChange={(e) => setReqPin(e.target.value)}
+                                  />
+                                  <div className="flex gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={processingReqId === item.requestId}
+                                      onClick={() => handleApproveRequest(item.requestId)}
+                                      className="btn-primary flex-1 py-1.5 text-xs"
+                                    >
+                                      Confirm Pay
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setPayingReqId(null)
+                                        setReqPin('')
+                                      }}
+                                      className="btn-secondary py-1.5 px-3 text-xs"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+
+                              {isIncomingPending && payingReqId !== item.requestId && (
+                                <div className="flex gap-2 pt-1">
+                                  <button
+                                    type="button"
+                                    disabled={processingReqId === item.requestId}
+                                    onClick={() => {
+                                      setPayingReqId(item.requestId)
+                                      setReqPin('')
+                                    }}
+                                    className="btn-primary flex-1 py-1.5 text-xs"
+                                  >
+                                    Pay {item.formattedAmount}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={processingReqId === item.requestId}
+                                    onClick={() => handleDeclineRequest(item.requestId)}
+                                    className="btn-danger-outline py-1.5 px-3 text-xs"
+                                  >
+                                    Decline
+                                  </button>
+                                </div>
+                              )}
+
+                              <div className="flex items-center justify-between text-[11px] text-[#6B7280] pt-1 border-t border-[#F3F4F6]">
+                                <span>{item.referenceId}</span>
+                                <span>{formatDateTime(item.createdAt)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })
+                    )}
+                    <div ref={threadEndRef} />
+                  </div>
+
+                  {/* Inline GPay Pay / Request Drawer */}
+                  {composerMode && (
+                    <form
+                      onSubmit={handleInlineSubmit}
+                      className="p-4 border-t border-[#E5E7EB] bg-[#F4F7FF] space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-bold text-[#111827]">
+                          {composerMode === 'pay'
+                            ? `Pay ${activePeer.displayName}`
+                            : `Request Money from ${activePeer.displayName}`}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setComposerMode(null)}
+                          className="text-xs font-semibold text-[#6B7280] hover:text-[#111827]"
+                        >
+                          Close
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <input
+                          type="number"
+                          min="1"
+                          step="0.01"
+                          className="input-field py-2 text-sm"
+                          placeholder="Amount (₹)"
+                          value={inlineAmount}
+                          onChange={(e) => setInlineAmount(e.target.value)}
+                          required
+                        />
+                        <input
+                          type="text"
+                          className="input-field py-2 text-sm"
+                          placeholder="What is this for? (note)"
+                          value={inlineNote}
+                          onChange={(e) => setInlineNote(e.target.value)}
+                        />
+                        {composerMode === 'pay' ? (
+                          <input
+                            type="password"
+                            maxLength={6}
+                            className="input-field py-2 text-sm"
+                            placeholder="4-6 digit PIN"
+                            value={inlinePin}
+                            onChange={(e) => setInlinePin(e.target.value)}
+                            required
+                          />
+                        ) : (
+                          <div className="text-xs text-[#4B5563] flex items-center px-2">
+                            Collect request expires in 7 days
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={submittingInline}
+                          className="btn-primary py-2 px-5 text-xs font-semibold"
+                        >
+                          {submittingInline ? (
+                            <Spinner size={14} color="white" />
+                          ) : composerMode === 'pay' ? (
+                            `Send ₹${inlineAmount || '0'}`
+                          ) : (
+                            `Send Request`
+                          )}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {/* Chat Input Footer */}
+                  <form
+                    onSubmit={handleSendChat}
+                    className="p-3.5 border-t border-[#E5E7EB] bg-white flex items-center gap-2.5"
+                  >
+                    <input
+                      type="text"
+                      className="input-field py-2.5 text-sm flex-1"
+                      placeholder={`Message ${activePeer.displayName}...`}
+                      value={chatText}
+                      onChange={(e) => setChatText(e.target.value)}
+                    />
+                    <button
+                      type="submit"
+                      disabled={sendingText || !chatText.trim()}
+                      className="btn-primary py-2.5 px-4 text-sm"
+                    >
+                      {sendingText ? <Spinner size={15} color="white" /> : <Send size={15} />}
+                    </button>
+                  </form>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── TAB 2: UPI PAYMENT HISTORY ─────────────────────────────────────── */}
+      {subTab === 'history' && (
+        <div className="panel overflow-hidden">
+          <div className="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB] flex items-center justify-between">
+            <div>
+              <h3 className="text-lg font-semibold text-[#111827]">UPI Payment History</h3>
+              <p className="text-sm text-[#6B7280]">
+                All sent and received payments linked to your OrbitPay UPI & bank account.
+              </p>
+            </div>
+          </div>
+
+          {transfers.length === 0 ? (
+            <div className="p-12 text-center space-y-2">
+              <History size={28} className="text-[#9CA3AF] mx-auto" />
+              <p className="text-base font-medium text-[#111827]">No UPI payments yet</p>
+              <p className="text-sm text-[#6B7280]">
+                Pay a contact via People & Chats or Scan QR to see history here.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#E5E7EB]">
+              {transfers.map((tx) => {
+                const isSent = tx.senderAccountId === wallet?.id
+                const counterpartyName = isSent ? tx.receiverName : tx.senderName
+                const counterpartyId = isSent ? tx.receiverPaymentId : tx.senderPaymentId
+                return (
+                  <div
+                    key={tx.id}
+                    className="px-6 py-4 flex flex-wrap items-center justify-between gap-4 hover:bg-[#F9FAFB]"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                          isSent
+                            ? 'bg-[#FEF2F2] text-[#DC2626]'
+                            : 'bg-[#ECFDF5] text-[#059669]'
+                        }`}
+                      >
+                        {isSent ? <ArrowUpRight size={18} /> : <ArrowDownLeft size={18} />}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-base font-semibold text-[#111827] truncate">
+                          {isSent ? `Paid to ${counterpartyName}` : `Received from ${counterpartyName}`}
+                        </p>
+                        <p className="text-xs text-[#6B7280] truncate">
+                          {counterpartyId} • {tx.note || 'UPI Payment'} •{' '}
+                          {formatDateTime(tx.createdAt)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4">
+                      <span
+                        className={`text-base font-bold tabular-nums ${
+                          isSent ? 'text-[#111827]' : 'text-[#059669]'
+                        }`}
+                      >
+                        {isSent ? '-' : '+'}
+                        {tx.formattedAmount}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const found = contacts.find((c) => c.paymentId === counterpartyId)
+                          if (found) setActivePeer(found)
+                          setSubTab('chats')
+                        }}
+                        className="btn-secondary py-1.5 px-3 text-xs"
+                      >
+                        Open Chat
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─── TAB 3: MY QR & BANK LINK ───────────────────────────────────────── */}
+      {subTab === 'qr' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5 panel p-6 flex flex-col items-center text-center space-y-4">
+            <p className="section-label">Scan to Pay Me</p>
+            <QrCodeSvg value={upiProfile.qrPayload} size={220} />
+            <div>
+              <p className="text-lg font-bold text-[#111827]">{profile?.displayName}</p>
+              <p className="text-sm font-semibold text-[#1C48F2] mt-0.5">{upiProfile.upiId}</p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button type="button" onClick={handleCopyUpiId} className="btn-primary text-xs py-2 px-4">
+                <Copy size={14} />
+                <span>Copy UPI ID</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(upiProfile.qrPayload)
+                  toast.success('UPI QR payload copied')
+                }}
+                className="btn-secondary text-xs py-2 px-4"
+              >
+                Copy QR String
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 panel p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-4">
+              <div>
+                <h3 className="text-lg font-bold text-[#111827]">Linked Bank & Mobile Details</h3>
+                <p className="text-sm text-[#6B7280]">
+                  Your UPI ID settles directly to your verified bank wallet account.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] px-3 py-1 text-xs font-semibold">
+                <CheckCircle2 size={13} />
+                Verified Link
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
+                <p className="section-label">Linked Bank</p>
+                <p className="text-base font-bold text-[#111827] mt-1">{upiProfile.bankName}</p>
+              </div>
+              <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
+                <p className="section-label">Account Number</p>
+                <p className="text-base font-bold text-[#1C48F2] mt-1">
+                  {upiProfile.accountNumber}
+                </p>
+              </div>
+              <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
+                <p className="section-label">Linked Phone Number</p>
+                <p className="text-base font-semibold text-[#111827] mt-1">
+                  {upiProfile.phoneNumber}
+                </p>
+              </div>
+              <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
+                <p className="section-label">UPI Handle</p>
+                <p className="text-base font-semibold text-[#111827] mt-1">{upiProfile.upiId}</p>
+              </div>
+            </div>
+
+            <div className="pt-2 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => setShowSetup(true)}
+                className="btn-secondary text-sm py-2.5 px-5"
+              >
+                Change Linked Bank or Phone
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── MODAL: MY QR CODE ──────────────────────────────────────────────── */}
+      {showQrModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 border border-[#E5E7EB] shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-[#111827]">Your OrbitPay QR Code</h3>
+              <button
+                type="button"
+                onClick={() => setShowQrModal(false)}
+                className="p-1.5 rounded-full hover:bg-[#F3F4F6]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="flex justify-center">
+              <QrCodeSvg value={upiProfile.qrPayload} size={220} />
+            </div>
+            <div>
+              <p className="text-base font-bold text-[#111827]">{profile?.displayName}</p>
+              <p className="text-sm font-semibold text-[#1C48F2]">{upiProfile.upiId}</p>
+              <p className="text-xs text-[#6B7280] mt-1">
+                {upiProfile.bankName} • {upiProfile.accountNumber}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={handleCopyUpiId} className="btn-primary flex-1 text-sm">
+                Copy UPI ID
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowQrModal(false)}
+                className="btn-secondary px-4 text-sm"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── MODAL: QUICK PAY / REQUEST / SCAN QR ───────────────────────────── */}
+      {quickModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden border border-[#E5E7EB] shadow-2xl">
+            <div className="px-6 py-4 bg-[#02070B] text-white flex items-center justify-between">
+              <h3 className="text-base font-bold">
+                {quickModal === 'scan'
+                  ? 'Scan or Decode UPI QR'
+                  : quickModal === 'request'
+                  ? 'Request Money via UPI'
+                  : 'Pay via UPI ID or Phone'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setQuickModal(null)}
+                className="p-1 rounded-full hover:bg-white/10"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {quickModal === 'scan' ? (
+              <div className="p-6 space-y-4">
+                <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-[#D1D5DB] hover:border-[#1C48F2] bg-[#F9FAFB] cursor-pointer">
+                  <Upload size={22} className="text-[#1C48F2]" />
+                  <span className="text-sm font-semibold text-[#111827]">
+                    Upload QR Code Screenshot
+                  </span>
+                  <span className="text-xs text-[#6B7280]">
+                    Auto-extracts upi://pay QR details when supported
+                  </span>
+                  <input type="file" accept="image/*" className="hidden" onChange={handleQrImageScan} />
+                </label>
+
+                <div className="space-y-2">
+                  <label className="section-label block">Or Paste QR String / UPI ID</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      className="input-field flex-1 text-sm"
+                      placeholder="upi://pay?pa=... or name@okbank"
+                      value={qrInputText}
+                      onChange={(e) => setQrInputText(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      disabled={resolvingPeer || !qrInputText.trim()}
+                      onClick={() => handleResolveRecipient(qrInputText)}
+                      className="btn-primary text-xs px-4"
+                    >
+                      Verify QR
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleQuickSubmit} className="p-6 space-y-4">
+                <div>
+                  <label className="section-label block mb-1.5">
+                    Recipient UPI ID, Phone, or Email
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      className="input-field flex-1 text-sm"
+                      placeholder="e.g. priya.4321@okhdfc or phone number"
+                      value={quickRecipient}
+                      onChange={(e) => {
+                        setQuickRecipient(e.target.value)
+                        setResolvedPeer(null)
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={resolvingPeer || !quickRecipient.trim()}
+                      onClick={() => handleResolveRecipient()}
+                      className="btn-secondary text-xs px-4"
+                    >
+                      Verify
+                    </button>
+                  </div>
+                  {resolvedPeer && (
+                    <div className="mt-2 p-2.5 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-xs text-[#047857]">
+                      Verified: <strong>{resolvedPeer.displayName}</strong> (
+                      {resolvedPeer.upiId || resolvedPeer.paymentId})
+                      {resolvedPeer.bankName ? ` • ${resolvedPeer.bankName}` : ''}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="section-label block mb-1.5">Amount (INR ₹)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    className="input-field"
+                    placeholder="500.00"
+                    value={quickAmount}
+                    onChange={(e) => setQuickAmount(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="section-label block mb-1.5">Note</label>
+                  <input
+                    type="text"
+                    className="input-field"
+                    placeholder="What is this payment for?"
+                    value={quickNote}
+                    onChange={(e) => setQuickNote(e.target.value)}
+                  />
+                </div>
+
+                {quickModal === 'pay' && (
+                  <div>
+                    <label className="section-label block mb-1.5">Transaction PIN</label>
+                    <input
+                      type="password"
+                      maxLength={6}
+                      className="input-field"
+                      placeholder="Enter 4-6 digit PIN"
+                      value={quickPin}
+                      onChange={(e) => setQuickPin(e.target.value)}
+                      required
+                    />
+                  </div>
+                )}
+
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setQuickModal(null)}
+                    className="btn-secondary flex-1"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingQuick}
+                    className="btn-primary flex-1 font-semibold"
+                  >
+                    {submittingQuick ? (
+                      <Spinner size={16} color="white" />
+                    ) : quickModal === 'pay' ? (
+                      'Pay Now'
+                    ) : (
+                      'Send Request'
+                    )}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

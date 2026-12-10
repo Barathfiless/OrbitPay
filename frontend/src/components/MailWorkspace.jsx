@@ -1,0 +1,1584 @@
+import { useState, useEffect, useCallback, useRef } from 'react'
+import {
+  Inbox,
+  Send,
+  Star,
+  Trash2,
+  Pencil,
+  Search,
+  Paperclip,
+  RotateCw,
+  Download,
+  FileText,
+  X,
+  RotateCcw,
+  MailOpen,
+  Eye,
+  ChevronDown,
+  Maximize2,
+  Reply,
+  Lock,
+  Clock,
+} from 'lucide-react'
+import toast from 'react-hot-toast'
+import Spinner from './Spinner.jsx'
+import BankLogoBadge from './BankLogoBadge.jsx'
+import {
+  getMailContacts,
+  getMailList,
+  getMailThread,
+  sendPortalMail,
+  markMailRead,
+  toggleMailStar,
+  setMailTrash,
+  deleteMailForever,
+} from '../api/mail'
+import { notifyPortalNotificationsUpdated } from '../api/notifications'
+
+const FOLDERS = [
+  { id: 'INBOX', label: 'Inbox', icon: Inbox },
+  { id: 'STARRED', label: 'Starred', icon: Star },
+  { id: 'SENT', label: 'Sent', icon: Send },
+  { id: 'TRASH', label: 'Trash', icon: Trash2 },
+]
+
+const QUICK_TEMPLATES = [
+  {
+    label: 'Proof Re-Verification',
+    subject: 'Branch Location Proof Re-Verification Request',
+    body: 'Hello,\n\nPlease upload an updated high-resolution branch geo-location proof image for compliance verification.\n\nRegards,\nOrbitPay Governance',
+  },
+  {
+    label: 'Freeze Notice',
+    subject: 'Account Velocity & Compliance Hold Notice',
+    body: 'Hello,\n\nPlease review the attached transaction summary regarding recent account freeze activity.\n\nRegards,\nOrbitPay Governance',
+  },
+  {
+    label: 'Maintenance',
+    subject: 'Scheduled Settlement Server Maintenance Window',
+    body: 'Hello,\n\nPlease be advised of a scheduled clearing window update. Confirm readiness with your branch desk.\n\nRegards,\nOrbitPay Governance',
+  },
+]
+
+function formatBytes(bytes) {
+  if (!bytes || bytes < 1024) return `${bytes || 0} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+function formatMailDate(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const now = new Date()
+  const sameDay =
+    d.getDate() === now.getDate() &&
+    d.getMonth() === now.getMonth() &&
+    d.getFullYear() === now.getFullYear()
+  return sameDay
+    ? d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+}
+
+function formatGmailFullDate(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+}
+
+function formatRelativeTime(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const diffMin = Math.floor((Date.now() - d.getTime()) / 60000)
+  if (diffMin < 1) return 'just now'
+  if (diffMin < 60) return `${diffMin} min ago`
+  const diffHr = Math.floor(diffMin / 60)
+  if (diffHr < 24) return `${diffHr} hr${diffHr > 1 ? 's' : ''} ago`
+  const diffDay = Math.floor(diffHr / 24)
+  return `${diffDay} day${diffDay > 1 ? 's' : ''} ago`
+}
+
+function getEmailDomain(email) {
+  const parts = String(email || '').split('@')
+  return parts.length === 2 && parts[1] ? parts[1] : 'orbitpay.local'
+}
+
+function getInitials(name) {
+  if (!name) return 'U'
+  const parts = name.trim().split(/\s+/)
+  return parts.length >= 2
+    ? (parts[0][0] + parts[1][0]).toUpperCase()
+    : parts[0].slice(0, 2).toUpperCase()
+}
+
+function isImageAttachment(att) {
+  const mime = String(att?.mimeType || '').toLowerCase()
+  const name = String(att?.fileName || '').toLowerCase()
+  return (
+    mime.startsWith('image/') ||
+    /\.(png|jpe?g|gif|webp|bmp|svg)$/.test(name)
+  )
+}
+
+function isPdfAttachment(att) {
+  const mime = String(att?.mimeType || '').toLowerCase()
+  const name = String(att?.fileName || '').toLowerCase()
+  return mime === 'application/pdf' || name.endsWith('.pdf')
+}
+
+function readFilesAsAttachments(fileList) {
+  const files = Array.from(fileList || [])
+  return Promise.all(
+    files.map(
+      (file) =>
+        new Promise((resolve, reject) => {
+          if (file.size > 5 * 1024 * 1024) {
+            reject(new Error(`${file.name} exceeds 5 MB limit`))
+            return
+          }
+          const reader = new FileReader()
+          reader.onload = () =>
+            resolve({
+              fileName: file.name,
+              mimeType: file.type || 'application/octet-stream',
+              sizeBytes: file.size,
+              dataUrl: String(reader.result || ''),
+            })
+          reader.onerror = () => reject(new Error(`Failed to read ${file.name}`))
+          reader.readAsDataURL(file)
+        })
+    )
+  )
+}
+
+export default function MailWorkspace({ onUnreadChange }) {
+  const [folder, setFolder] = useState('INBOX')
+  const [listFilter, setListFilter] = useState('ALL') // 'ALL' | 'UNREAD'
+  const [searchQuery, setSearchQuery] = useState('')
+  const [emails, setEmails] = useState([])
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [contacts, setContacts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [selectedIds, setSelectedIds] = useState([])
+  const [openEmail, setOpenEmail] = useState(null)
+  const [threadMessages, setThreadMessages] = useState([])
+  const [detailsEmailId, setDetailsEmailId] = useState(null)
+  const [previewAttachment, setPreviewAttachment] = useState(null)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [deletingForever, setDeletingForever] = useState(false)
+  const threadEndRef = useRef(null)
+
+  // Right Slide-over Compose Drawer state
+  const [composeOpen, setComposeOpen] = useState(false)
+  const [toRecipientId, setToRecipientId] = useState('')
+  const [toCustomEmail, setToCustomEmail] = useState('')
+  const [toDropdownOpen, setToDropdownOpen] = useState(false)
+  const [showComposeCc, setShowComposeCc] = useState(false)
+  const [ccEmails, setCcEmails] = useState('')
+  const [subject, setSubject] = useState('')
+  const [body, setBody] = useState('')
+  const [attachments, setAttachments] = useState([])
+  const [sending, setSending] = useState(false)
+
+  // Gmail-style Inline Reply state in Reading Pane
+  const [replyOpen, setReplyOpen] = useState(false)
+  const [showReplyCc, setShowReplyCc] = useState(false)
+  const [replyCcEmails, setReplyCcEmails] = useState('')
+  const [replyBody, setReplyBody] = useState('')
+  const [replyAttachments, setReplyAttachments] = useState([])
+  const [sendingReply, setSendingReply] = useState(false)
+
+  const loadMail = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true)
+      try {
+        const [listRes, contactsRes] = await Promise.all([
+          getMailList(folder, searchQuery),
+          getMailContacts(),
+        ])
+        const list = Array.isArray(listRes?.emails) ? listRes.emails : []
+        setEmails(list)
+        const unread = Number(listRes?.unreadCount || 0)
+        setUnreadCount(unread)
+        onUnreadChange?.(unread)
+        const cList = Array.isArray(contactsRes) ? contactsRes : []
+        setContacts(cList)
+        if (cList.length > 0 && !toRecipientId) {
+          setToRecipientId(String(cList[0].userId))
+        }
+        setOpenEmail((prev) => {
+          if (prev) {
+            return list.find((e) => e.id === prev.id) || list[0] || null
+          }
+          return list[0] || null
+        })
+      } catch (err) {
+        if (!silent) toast.error(err.response?.data?.message || 'Failed to load Mail')
+      } finally {
+        if (!silent) setLoading(false)
+      }
+    },
+    [folder, searchQuery, onUnreadChange]
+  )
+
+  useEffect(() => {
+    loadMail(false)
+  }, [loadMail])
+
+  const loadThread = useCallback(async (email) => {
+    const emailId = typeof email === 'object' ? email?.id : email
+    if (!emailId) {
+      setThreadMessages([])
+      return
+    }
+    try {
+      const list = await getMailThread(emailId)
+      if (Array.isArray(list) && list.length > 0) {
+        setThreadMessages(list)
+        return
+      }
+    } catch {
+      // Fallback: reconstruct thread client-side from INBOX + SENT if /thread is unavailable
+    }
+    try {
+      const [inboxRes, sentRes] = await Promise.all([
+        getMailList('INBOX'),
+        getMailList('SENT'),
+      ])
+      const allMap = new Map()
+      ;[...(inboxRes?.emails || []), ...(sentRes?.emails || [])].forEach((m) => {
+        allMap.set(m.id, m)
+      })
+      if (typeof email === 'object' && email?.id && !allMap.has(email.id)) {
+        allMap.set(email.id, email)
+      }
+      const findRoot = (id) => {
+        let curr = id
+        const seen = new Set()
+        while (curr && !seen.has(curr)) {
+          seen.add(curr)
+          const node = allMap.get(curr)
+          if (!node || !node.parentEmailId || !allMap.has(node.parentEmailId)) {
+            return curr
+          }
+          curr = node.parentEmailId
+        }
+        return id
+      }
+      const targetRoot = findRoot(emailId)
+      const thread = Array.from(allMap.values())
+        .filter((m) => findRoot(m.id) === targetRoot)
+        .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+      setThreadMessages(thread)
+    } catch {
+      // keep existing threadMessages
+    }
+  }, [])
+
+  useEffect(() => {
+    if (openEmail?.id) {
+      loadThread(openEmail)
+    } else {
+      setThreadMessages([])
+    }
+  }, [openEmail?.id, loadThread])
+
+  useEffect(() => {
+    if (threadMessages.length > 1) {
+      threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    }
+  }, [threadMessages.length])
+
+  const handleSelectEmail = async (mail) => {
+    setOpenEmail(mail)
+    setDetailsEmailId(null)
+    setReplyOpen(false)
+    setShowReplyCc(false)
+    setReplyCcEmails('')
+    setReplyBody('')
+    setReplyAttachments([])
+    if (!mail.read && !mail.fromMe) {
+      try {
+        const updated = await markMailRead(mail.id, true)
+        setOpenEmail(updated)
+        setEmails((prev) => prev.map((e) => (e.id === mail.id ? updated : e)))
+        setUnreadCount((prev) => {
+          const next = Math.max(0, prev - 1)
+          onUnreadChange?.(next)
+          return next
+        })
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  const handleToggleStar = async (e, mail) => {
+    e?.stopPropagation()
+    try {
+      const updated = await toggleMailStar(mail.id)
+      setEmails((prev) => prev.map((item) => (item.id === mail.id ? updated : item)))
+      if (openEmail?.id === mail.id) setOpenEmail(updated)
+    } catch {
+      toast.error('Failed to update star')
+    }
+  }
+
+  const handleBulkTrash = async (trashed = true) => {
+    if (selectedIds.length === 0) return
+    try {
+      for (const id of selectedIds) {
+        await setMailTrash(id, trashed)
+      }
+      toast.success(trashed ? 'Moved to Trash' : 'Restored from Trash')
+      setSelectedIds([])
+      loadMail(true)
+    } catch {
+      toast.error('Failed to update selected emails')
+    }
+  }
+
+  const handleBulkDeleteForever = () => {
+    if (selectedIds.length === 0) return
+    setConfirmDeleteOpen(true)
+  }
+
+  const executeBulkDeleteForever = async () => {
+    if (selectedIds.length === 0) return
+    setDeletingForever(true)
+    try {
+      for (const id of selectedIds) {
+        await deleteMailForever(id)
+      }
+      toast.success('Deleted permanently')
+      setSelectedIds([])
+      setConfirmDeleteOpen(false)
+      if (openEmail && selectedIds.includes(openEmail.id)) {
+        setOpenEmail(null)
+      }
+      loadMail(true)
+    } catch {
+      toast.error('Failed to delete emails')
+    } finally {
+      setDeletingForever(false)
+    }
+  }
+
+  const handleComposeFiles = async (e, isReply = false) => {
+    try {
+      const added = await readFilesAsAttachments(e.target.files)
+      if (isReply) {
+        setReplyAttachments((prev) => [...prev, ...added])
+      } else {
+        setAttachments((prev) => [...prev, ...added])
+      }
+    } catch (err) {
+      toast.error(err.message || 'Attachment error')
+    } finally {
+      e.target.value = ''
+    }
+  }
+
+  const handleSendCompose = async (e) => {
+    e.preventDefault()
+    if (!toCustomEmail.trim() && !toRecipientId) {
+      toast.error('Select or enter a recipient')
+      return
+    }
+    if (!subject.trim() || !body.trim()) {
+      toast.error('Enter both subject and mail body')
+      return
+    }
+    setSending(true)
+    try {
+      await sendPortalMail({
+        recipientUserId: toCustomEmail.trim() ? null : Number(toRecipientId),
+        recipientEmail: toCustomEmail.trim() || null,
+        subject: subject.trim(),
+        body: body.trim(),
+        ccEmails: ccEmails.trim() || null,
+        attachments,
+      })
+      toast.success('Email sent!')
+      notifyPortalNotificationsUpdated()
+      setComposeOpen(false)
+      setSubject('')
+      setBody('')
+      setToCustomEmail('')
+      setCcEmails('')
+      setShowComposeCc(false)
+      setAttachments([])
+      loadMail(true)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send email')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const handleSendReply = async (e) => {
+    e.preventDefault()
+    if (!openEmail || !replyBody.trim()) return
+    const targetUserId = openEmail.fromMe
+      ? openEmail.recipientUserId
+      : openEmail.senderUserId
+    const replySubject = openEmail.subject.toLowerCase().startsWith('re:')
+      ? openEmail.subject
+      : `Re: ${openEmail.subject}`
+
+    setSendingReply(true)
+    try {
+      const savedReply = await sendPortalMail({
+        recipientUserId: targetUserId,
+        subject: replySubject,
+        body: replyBody.trim(),
+        parentEmailId: openEmail.id,
+        ccEmails: replyCcEmails.trim() || null,
+        attachments: replyAttachments,
+      })
+      toast.success('Reply sent!')
+      notifyPortalNotificationsUpdated()
+      setReplyBody('')
+      setReplyCcEmails('')
+      setShowReplyCc(false)
+      setReplyAttachments([])
+      setReplyOpen(false)
+      if (savedReply?.id) {
+        setThreadMessages((prev) => {
+          const base = prev.length > 0 ? prev : [openEmail]
+          return base.some((m) => m.id === savedReply.id) ? base : [...base, savedReply]
+        })
+      }
+      await Promise.all([loadMail(true), loadThread(openEmail)])
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send reply')
+    } finally {
+      setSendingReply(false)
+    }
+  }
+
+  const displayedEmails =
+    listFilter === 'UNREAD'
+      ? emails.filter((m) => !m.read && !m.fromMe)
+      : emails
+
+  const allChecked =
+    displayedEmails.length > 0 &&
+    displayedEmails.every((m) => selectedIds.includes(m.id))
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    )
+  }
+
+  const toggleSelectAll = () => {
+    if (allChecked) setSelectedIds([])
+    else setSelectedIds(displayedEmails.map((m) => m.id))
+  }
+
+  return (
+    <div className="bg-white rounded-2xl border border-[#EAECEF] shadow-[0_2px_12px_rgba(11,18,33,0.05)] overflow-hidden flex flex-col min-h-[760px] lg:h-[calc(100vh-145px)]">
+      {/* TOP WORKSPACE BAR — CENTERED SEARCH & REFRESH */}
+      <div className="px-4 py-2.5 border-b border-[#D8E1EC] bg-[#EEF2F7] flex items-center justify-center">
+        <div className="flex items-center gap-2 w-full max-w-md">
+          <div className="relative flex-1">
+            <Search
+              size={14}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]"
+            />
+            <input
+              type="text"
+              className="w-full rounded-xl bg-white border border-[#CBD5E1] pl-8 pr-3 py-1.5 text-xs text-[#111827] placeholder-[#94A3B8] focus:outline-none focus:border-[#1D4ED8] shadow-sm"
+              placeholder="Search mails, banks, or subject..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => loadMail(false)}
+            className="group p-2 rounded-xl bg-white border border-[#CBD5E1] hover:border-[#1D4ED8] text-[#334155] hover:text-[#1D4ED8] shadow-sm transition-colors"
+            title="Refresh Mail"
+          >
+            <RotateCw size={14} className="group-hover:rotate-90 transition-transform duration-300" />
+          </button>
+        </div>
+      </div>
+
+      {/* 3-PANE GMAIL / GOVERNANCE MAIL LAYOUT */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
+        {/* PANE 1: FOLDERS + DIRECTORY */}
+        <div className="lg:col-span-2 bg-[#F1F5F9] border-b lg:border-b-0 lg:border-r border-[#DCE3EC] p-3 flex flex-col justify-between">
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => setComposeOpen(true)}
+              className="w-full rounded-xl bg-[#0B1221] hover:bg-[#1E293B] text-white font-semibold text-xs py-2.5 px-3 inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
+            >
+              <Pencil size={14} />
+              <span>New Mail</span>
+            </button>
+
+            <nav className="space-y-0.5">
+              {FOLDERS.map((f) => {
+                const Icon = f.icon
+                const active = folder === f.id
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => {
+                      setFolder(f.id)
+                      setSelectedIds([])
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors ${
+                      active
+                        ? 'bg-white text-[#111827] font-bold shadow-sm border border-[#EAECEF]'
+                        : 'text-[#475569] hover:bg-white/70 font-medium'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <Icon size={14} />
+                      <span>{f.label}</span>
+                    </span>
+                    {f.id === 'INBOX' && unreadCount > 0 && (
+                      <span className="text-[11px] font-bold text-[#0B1221]">
+                        {unreadCount}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </nav>
+
+            {/* Directory Contacts */}
+            <div className="pt-3 border-t border-[#EAECEF] space-y-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] px-2">
+                Directory
+              </p>
+              <div className="space-y-1 max-h-48 overflow-y-auto">
+                {contacts.map((c) => (
+                  <button
+                    key={c.userId}
+                    type="button"
+                    onClick={() => {
+                      setToRecipientId(String(c.userId))
+                      setToCustomEmail('')
+                      setComposeOpen(true)
+                    }}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-white text-xs text-[#334155] transition-colors"
+                    title={`Compose mail to ${c.displayName}`}
+                  >
+                    <BankLogoBadge bankName={c.bankName || c.displayName} size={18} />
+                    <span className="truncate font-medium">
+                      {c.bankName || c.displayName}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* PANE 2: MESSAGE THREAD LIST */}
+        <div className="lg:col-span-2 border-b lg:border-b-0 lg:border-r border-[#DCE3EC] flex flex-col bg-white min-h-0">
+          <div className="px-3 py-2 border-b border-[#EAECEF] flex items-center justify-between gap-2 bg-white">
+            <div className="flex items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={allChecked}
+                onChange={toggleSelectAll}
+                className="w-3.5 h-3.5 rounded accent-[#0B1221] cursor-pointer"
+                aria-label="Select all emails"
+              />
+              <button
+                type="button"
+                onClick={() => setListFilter('ALL')}
+                className={`text-xs font-semibold px-2 py-0.5 rounded ${
+                  listFilter === 'ALL'
+                    ? 'text-[#111827] bg-[#F1F5F9]'
+                    : 'text-[#64748B] hover:text-[#111827]'
+                }`}
+              >
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() => setListFilter('UNREAD')}
+                className={`text-xs font-semibold px-2 py-0.5 rounded ${
+                  listFilter === 'UNREAD'
+                    ? 'text-[#111827] bg-[#F1F5F9]'
+                    : 'text-[#64748B] hover:text-[#111827]'
+                }`}
+              >
+                Unread
+              </button>
+            </div>
+
+            {selectedIds.length > 0 && (
+              <div className="flex items-center gap-1">
+                {folder === 'TRASH' ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleBulkTrash(false)}
+                      className="p-1.5 rounded text-[#059669] hover:bg-[#ECFDF5]"
+                      title="Restore"
+                    >
+                      <RotateCcw size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleBulkDeleteForever}
+                      className="p-1.5 rounded text-[#DC2626] hover:bg-[#FEF2F2]"
+                      title="Delete Forever"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleBulkTrash(true)}
+                    className="p-1.5 rounded text-[#DC2626] hover:bg-[#FEF2F2]"
+                    title="Move to Trash"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {loading ? (
+            <div className="flex-1 flex items-center justify-center p-10">
+              <Spinner size={24} />
+            </div>
+          ) : displayedEmails.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-1.5">
+              <MailOpen size={26} className="text-[#94A3B8]" />
+              <p className="text-sm font-semibold text-[#111827]">
+                No mails in {folder.toLowerCase()}
+              </p>
+              <p className="text-xs text-[#64748B]">
+                Click New Mail to send an email with attachments.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#F1F5F9] overflow-y-auto flex-1 min-h-0">
+              {displayedEmails.map((mail) => {
+                const isSelected = openEmail?.id === mail.id
+                const isChecked = selectedIds.includes(mail.id)
+                const isUnread = !mail.read && !mail.fromMe
+                const partyName =
+                  folder === 'SENT' ? mail.recipientName : mail.senderName
+                const partyBank =
+                  folder === 'SENT' ? mail.recipientBankName : mail.senderBankName
+
+                return (
+                  <div
+                    key={mail.id}
+                    onClick={() => handleSelectEmail(mail)}
+                    className={`px-3.5 py-3 cursor-pointer transition-colors space-y-1 ${
+                      isSelected
+                        ? 'bg-[#EFF6FF] border-l-4 border-l-[#1D4ED8]'
+                        : isUnread
+                        ? 'bg-[#F8FAFC] hover:bg-[#F1F5F9]'
+                        : 'bg-white hover:bg-[#F8FAFC]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div
+                        className="flex items-center gap-2 min-w-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleSelect(mail.id)}
+                          className="w-3.5 h-3.5 rounded accent-[#1D4ED8] cursor-pointer"
+                        />
+                        {isUnread && (
+                          <span className="w-2 h-2 rounded-full bg-[#1D4ED8] flex-shrink-0" />
+                        )}
+                        <BankLogoBadge bankName={partyBank || partyName} size={22} />
+                        <span className="text-xs font-bold text-[#0F172A] truncate">
+                          {partyBank || partyName}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-[#64748B] whitespace-nowrap tabular-nums">
+                        {formatMailDate(mail.createdAt)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pl-5">
+                      <p
+                        className={`text-xs truncate ${
+                          isUnread ? 'font-bold text-[#111827]' : 'font-semibold text-[#334155]'
+                        }`}
+                      >
+                        {mail.subject}
+                      </p>
+                      {mail.attachments?.length > 0 && (
+                        <Paperclip size={12} className="text-[#64748B] flex-shrink-0" />
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-[#64748B] truncate pl-5">
+                      {mail.body}
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* PANE 3: EMAIL READER & INLINE REPLY COMPOSER */}
+        <div className="lg:col-span-8 flex flex-col bg-[#EEF2F6] min-h-0">
+          {!openEmail ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-2">
+              <Inbox size={30} className="text-[#94A3B8]" />
+              <p className="text-sm font-semibold text-[#111827]">Select a mail to read</p>
+              <p className="text-xs text-[#64748B]">
+                Choose a mail from the list or compose a new mail.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Top Reader Header */}
+              <div className="px-5 py-3 border-b border-[#DCE3EC] bg-white flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569]">
+                    <BankLogoBadge
+                      bankName={openEmail.fromMe ? openEmail.recipientBankName : openEmail.senderBankName}
+                      size={16}
+                    />
+                    <span>
+                      Ref #{String(openEmail.id).padStart(4, '0')} •{' '}
+                      {openEmail.fromMe ? openEmail.recipientBankName : openEmail.senderBankName}
+                    </span>
+                  </span>
+                  {!openEmail.read && !openEmail.fromMe && (
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]">
+                      Action Required
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setReplyOpen(true)}
+                    className="p-1.5 rounded-lg hover:bg-[#F1F5F9] text-[#475569] hover:text-[#111827]"
+                    title="Reply"
+                  >
+                    <Reply size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => handleToggleStar(e, openEmail)}
+                    className="p-1.5 rounded-lg hover:bg-[#F1F5F9] text-[#64748B]"
+                    title="Star"
+                  >
+                    <Star
+                      size={15}
+                      className={openEmail.starred ? 'fill-[#F59E0B] text-[#F59E0B]' : ''}
+                    />
+                  </button>
+                  {openEmail.inTrash ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await setMailTrash(openEmail.id, false)
+                        setOpenEmail(null)
+                        loadMail(true)
+                        toast.success('Restored from Trash')
+                      }}
+                      className="p-1.5 rounded-lg hover:bg-[#ECFDF5] text-[#059669]"
+                      title="Restore"
+                    >
+                      <RotateCcw size={15} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await setMailTrash(openEmail.id, true)
+                        setOpenEmail(null)
+                        loadMail(true)
+                        toast.success('Moved to Trash')
+                      }}
+                      className="p-1.5 rounded-lg hover:bg-[#FEF2F2] text-[#DC2626]"
+                      title="Move to Trash"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Conversation Stream (WhatsApp-Style: Left = Sender, Right = My Mail) */}
+              <div className="p-5 space-y-4 flex-1 overflow-y-auto min-h-0 bg-[#EEF2F6]">
+                <div className="pb-2 border-b border-[#DCE3EC] flex items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold text-[#111827] leading-snug">
+                    {openEmail.subject}
+                  </h2>
+                  <span className="text-[11px] font-semibold text-[#475569] bg-white border border-[#CBD5E1] px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                    {(threadMessages.length > 0 ? threadMessages : [openEmail]).length} mail
+                    {(threadMessages.length > 0 ? threadMessages : [openEmail]).length > 1 ? 's' : ''}
+                  </span>
+                </div>
+
+                <div className="space-y-4">
+                  {(threadMessages.length > 0 ? threadMessages : [openEmail]).map((msg) => {
+                    const isMine = Boolean(msg.fromMe)
+                    const isDetailsOpen = detailsEmailId === msg.id
+                    const senderBankLabel = msg.senderBankName || msg.senderName
+
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
+                      >
+                        <div
+                          className={`relative w-full max-w-[88%] rounded-2xl p-4 shadow-sm border ${
+                            isMine
+                              ? 'bg-[#ECFDF5] border-[#6EE7B7] rounded-tr-sm'
+                              : 'bg-white border-[#CBD5E1] rounded-tl-sm'
+                          }`}
+                        >
+                          <div
+                            className={`flex items-start justify-between gap-3 pb-2.5 border-b ${
+                              isMine ? 'border-[#A7F3D0]' : 'border-[#E2E8F0]'
+                            }`}
+                          >
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <BankLogoBadge
+                                bankName={senderBankLabel}
+                                size={32}
+                              />
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-[#111827] truncate">
+                                  {isMine ? `You • ${senderBankLabel}` : senderBankLabel}{' '}
+                                  <span className="font-normal text-[#64748B]">
+                                    &lt;{msg.senderEmail}&gt;
+                                  </span>
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDetailsEmailId((prev) => (prev === msg.id ? null : msg.id))
+                                  }
+                                  className="inline-flex items-center gap-1 text-[11px] text-[#64748B] hover:text-[#111827] rounded px-1 -ml-1 hover:bg-black/5 transition-colors mt-0.5"
+                                  title="Show mail details"
+                                >
+                                  <span className="truncate">
+                                    to {msg.recipientEmail}
+                                    {msg.ccEmails ? `, cc: ${msg.ccEmails}` : ''}
+                                  </span>
+                                  <ChevronDown
+                                    size={12}
+                                    className={`transition-transform ${isDetailsOpen ? 'rotate-180' : ''}`}
+                                  />
+                                </button>
+                              </div>
+                            </div>
+                            <span
+                              className="text-[11px] text-[#64748B] whitespace-nowrap pt-0.5"
+                              title={new Date(msg.createdAt).toLocaleString('en-IN')}
+                            >
+                              {formatGmailFullDate(msg.createdAt)} ({formatRelativeTime(msg.createdAt)})
+                            </span>
+                          </div>
+
+                          {/* Gmail-Style "Show Details" Popover */}
+                          {isDetailsOpen && (
+                            <div
+                              className={`mt-2 mb-3 z-30 w-full bg-white border border-[#E2E8F0] rounded-xl shadow-[0_12px_32px_rgba(11,18,33,0.14)] p-3.5 text-xs`}
+                            >
+                              <div className="grid grid-cols-[88px_1fr] gap-y-1.5 gap-x-3 items-baseline">
+                                <span className="text-right text-[#64748B]">from:</span>
+                                <span className="text-[#111827] break-all">
+                                  <strong className="font-semibold">{senderBankLabel}</strong>{' '}
+                                  <span className="text-[#64748B]">&lt;{msg.senderEmail}&gt;</span>
+                                </span>
+
+                                <span className="text-right text-[#64748B]">to:</span>
+                                <span className="text-[#111827] break-all">{msg.recipientEmail}</span>
+
+                                {msg.ccEmails && (
+                                  <>
+                                    <span className="text-right text-[#64748B]">cc:</span>
+                                    <span className="text-[#111827] break-all">{msg.ccEmails}</span>
+                                  </>
+                                )}
+
+                                <span className="text-right text-[#64748B]">date:</span>
+                                <span className="text-[#111827]">
+                                  {formatGmailFullDate(msg.createdAt)}
+                                </span>
+
+                                <span className="text-right text-[#64748B]">subject:</span>
+                                <span className="text-[#111827]">{msg.subject}</span>
+
+                                <span className="text-right text-[#64748B]">mailed-by:</span>
+                                <span className="text-[#111827]">
+                                  relay.{getEmailDomain(msg.senderEmail)}
+                                </span>
+
+                                <span className="text-right text-[#64748B]">signed-by:</span>
+                                <span className="text-[#111827]">
+                                  {getEmailDomain(msg.senderEmail)}
+                                </span>
+
+                                <span className="text-right text-[#64748B]">security:</span>
+                                <span className="inline-flex items-center gap-1.5 text-[#111827]">
+                                  <Lock size={12} className="text-[#475569]" />
+                                  <span>Standard encryption (TLS)</span>
+                                </span>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="pt-3 text-sm text-[#1F2937] whitespace-pre-wrap leading-relaxed">
+                            {msg.body}
+                          </div>
+
+                          {msg.attachments?.length > 0 && (
+                            <div className="pt-3 space-y-2">
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                                Attachments ({msg.attachments.length})
+                              </p>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                {msg.attachments.map((att, idx) => {
+                                  const isImg = isImageAttachment(att)
+                                  const isPdf = isPdfAttachment(att)
+
+                                  if (isImg) {
+                                    return (
+                                      <div
+                                        key={`${att.fileName}-${idx}`}
+                                        className="group rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden shadow-sm hover:border-[#0B1221]/40 transition-colors"
+                                      >
+                                        <div
+                                          onClick={() => setPreviewAttachment(att)}
+                                          className="relative bg-white h-40 flex items-center justify-center overflow-hidden cursor-pointer border-b border-[#E2E8F0]"
+                                          title="Click to expand preview"
+                                        >
+                                          <img
+                                            src={att.dataUrl}
+                                            alt={att.fileName}
+                                            className="max-h-full max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+                                          />
+                                          <span className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg bg-[#0B1221]/80 text-white px-2 py-1 text-[10px] font-semibold inline-flex items-center gap-1">
+                                            <Maximize2 size={11} />
+                                            <span>Expand</span>
+                                          </span>
+                                        </div>
+                                        <div className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                                          <div className="min-w-0">
+                                            <p className="font-semibold text-[#111827] truncate">
+                                              {att.fileName}
+                                            </p>
+                                            <p className="text-[10px] text-[#64748B]">
+                                              {formatBytes(att.sizeBytes)}
+                                            </p>
+                                          </div>
+                                          <div className="flex items-center gap-2 flex-shrink-0">
+                                            <button
+                                              type="button"
+                                              onClick={() => setPreviewAttachment(att)}
+                                              className="text-[#0B1221] font-semibold hover:underline inline-flex items-center gap-1"
+                                            >
+                                              <Eye size={12} />
+                                              <span>View</span>
+                                            </button>
+                                            <a
+                                              href={att.dataUrl}
+                                              download={att.fileName}
+                                              className="text-[#059669] hover:underline inline-flex items-center gap-1 font-semibold"
+                                            >
+                                              <Download size={12} />
+                                              <span>Save</span>
+                                            </a>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    )
+                                  }
+
+                                  if (isPdf) {
+                                    return (
+                                      <div
+                                        key={`${att.fileName}-${idx}`}
+                                        className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden shadow-sm"
+                                      >
+                                        <iframe
+                                          title={att.fileName}
+                                          src={att.dataUrl}
+                                          className="w-full h-40 bg-white border-b border-[#E2E8F0]"
+                                        />
+                                        <div className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                                          <div className="flex items-center gap-2 min-w-0">
+                                            <FileText size={14} className="text-[#DC2626] flex-shrink-0" />
+                                            <div className="min-w-0">
+                                              <p className="font-semibold text-[#111827] truncate">
+                                                {att.fileName}
+                                              </p>
+                                              <p className="text-[10px] text-[#64748B]">
+                                                {formatBytes(att.sizeBytes)}
+                                              </p>
+                                            </div>
+                                          </div>
+                                          <a
+                                            href={att.dataUrl}
+                                            download={att.fileName}
+                                            className="text-[#059669] hover:underline inline-flex items-center gap-1 font-semibold flex-shrink-0"
+                                          >
+                                            <Download size={12} />
+                                            <span>Save</span>
+                                          </a>
+                                        </div>
+                                      </div>
+                                    )
+                                  }
+
+                                  return (
+                                    <div
+                                      key={`${att.fileName}-${idx}`}
+                                      className="inline-flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-xs"
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <FileText size={15} className="text-[#C59B42] flex-shrink-0" />
+                                        <div className="min-w-0">
+                                          <p className="font-semibold text-[#111827] truncate">
+                                            {att.fileName}
+                                          </p>
+                                          <p className="text-[10px] text-[#64748B]">
+                                            {formatBytes(att.sizeBytes)}
+                                          </p>
+                                        </div>
+                                      </div>
+                                      <a
+                                        href={att.dataUrl}
+                                        download={att.fileName}
+                                        className="text-[#059669] hover:underline inline-flex items-center gap-1 font-semibold flex-shrink-0"
+                                      >
+                                        <Download size={12} />
+                                        <span>Save</span>
+                                      </a>
+                                    </div>
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                  <div ref={threadEndRef} />
+                </div>
+              </div>
+
+              {/* Gmail-Style Reply Action / Expandable Reply Composer */}
+              {!replyOpen ? (
+                <div className="px-5 py-3.5 border-t border-[#DCE3EC] bg-white flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setReplyOpen(true)}
+                    className="rounded-full border border-[#CBD5E1] hover:border-[#059669] bg-white hover:bg-[#ECFDF5] text-[#111827] hover:text-[#065F46] text-xs font-semibold px-5 py-2 inline-flex items-center gap-2 shadow-sm transition-colors"
+                  >
+                    <Reply size={14} />
+                    <span>Reply</span>
+                  </button>
+                  <span className="text-[11px] text-[#64748B] truncate">
+                    to{' '}
+                    {openEmail.fromMe
+                      ? openEmail.recipientBankName || openEmail.recipientName
+                      : openEmail.senderBankName || openEmail.senderName}
+                  </span>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleSendReply}
+                  className="p-4 border-t border-[#DCE3EC] bg-white"
+                >
+                  <div className="rounded-2xl bg-white border border-[#A7F3D0] shadow-sm overflow-hidden">
+                    <div className="px-3.5 py-2.5 border-b border-[#D1FAE5] bg-[#ECFDF5] flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0 text-xs">
+                        <Reply size={13} className="text-[#059669] flex-shrink-0" />
+                        <BankLogoBadge
+                          bankName={
+                            openEmail.fromMe
+                              ? openEmail.recipientBankName || openEmail.recipientName
+                              : openEmail.senderBankName || openEmail.senderName
+                          }
+                          size={18}
+                        />
+                        <span className="font-semibold text-[#111827] truncate">
+                          {openEmail.fromMe
+                            ? openEmail.recipientBankName || openEmail.recipientName
+                            : openEmail.senderBankName || openEmail.senderName}
+                        </span>
+                        <span className="text-[#64748B] truncate hidden sm:inline">
+                          &lt;{openEmail.fromMe ? openEmail.recipientEmail : openEmail.senderEmail}&gt;
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setShowReplyCc((v) => !v)}
+                          className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
+                            showReplyCc
+                              ? 'bg-[#0B1221] text-white'
+                              : 'text-[#64748B] hover:bg-[#E2E8F0] hover:text-[#111827]'
+                          }`}
+                        >
+                          Cc
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplyOpen(false)
+                            setReplyBody('')
+                            setReplyCcEmails('')
+                            setShowReplyCc(false)
+                            setReplyAttachments([])
+                          }}
+                          className="p-1 rounded-lg hover:bg-[#FEF2F2] text-[#64748B] hover:text-[#DC2626]"
+                          title="Discard reply"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {showReplyCc && (
+                      <div className="px-3.5 py-2 border-b border-[#F1F5F9] flex items-center gap-2 text-xs bg-white">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
+                          Cc
+                        </span>
+                        <input
+                          type="text"
+                          className="flex-1 text-xs text-[#111827] placeholder-[#94A3B8] focus:outline-none"
+                          placeholder="Add CC email(s) separated by comma..."
+                          value={replyCcEmails}
+                          onChange={(e) => setReplyCcEmails(e.target.value)}
+                        />
+                      </div>
+                    )}
+
+                    <div className="p-3.5 space-y-2.5">
+                      <textarea
+                        autoFocus
+                        rows={5}
+                        className="w-full text-xs sm:text-sm text-[#111827] placeholder-[#94A3B8] focus:outline-none resize-none leading-relaxed"
+                        placeholder={`Write your reply to ${
+                          openEmail.fromMe
+                            ? openEmail.recipientBankName || openEmail.recipientName
+                            : openEmail.senderBankName || openEmail.senderName
+                        }...`}
+                        value={replyBody}
+                        onChange={(e) => setReplyBody(e.target.value)}
+                      />
+
+                      {replyAttachments.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {replyAttachments.map((att, idx) => (
+                            <span
+                              key={idx}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] px-2.5 py-1 text-[11px]"
+                            >
+                              {isImageAttachment(att) ? (
+                                <img
+                                  src={att.dataUrl}
+                                  alt={att.fileName}
+                                  className="w-4 h-4 rounded object-cover"
+                                />
+                              ) : (
+                                <Paperclip size={11} />
+                              )}
+                              <span className="max-w-[140px] truncate font-medium">{att.fileName}</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setReplyAttachments((prev) => prev.filter((_, i) => i !== idx))
+                                }
+                                className="text-[#DC2626]"
+                              >
+                                <X size={11} />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="px-3.5 py-2.5 border-t border-[#F1F5F9] bg-[#F8FAFC] flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#111827] cursor-pointer">
+                          <Paperclip size={13} />
+                          <span>Attach</span>
+                          <input
+                            type="file"
+                            multiple
+                            className="hidden"
+                            onChange={(e) => handleComposeFiles(e, true)}
+                          />
+                        </label>
+                        <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[#64748B]">
+                          <Clock size={11} />
+                          <span>{formatGmailFullDate(new Date().toISOString())}</span>
+                          <Lock size={10} className="ml-1 text-[#059669]" />
+                          <span>TLS</span>
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setReplyOpen(false)}
+                          className="rounded-lg px-3 py-1.5 text-xs font-semibold text-[#64748B] hover:text-[#111827]"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={sendingReply || !replyBody.trim()}
+                          className="rounded-lg bg-[#0B1221] hover:bg-[#162038] disabled:opacity-45 text-white text-xs font-semibold py-2 px-4 inline-flex items-center gap-1.5 shadow-sm"
+                        >
+                          {sendingReply ? <Spinner size={13} color="white" /> : <Send size={13} />}
+                          <span>Send</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* RIGHT SLIDE-OVER COMPOSE DRAWER */}
+      {composeOpen && (
+        <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex justify-end">
+          <div className="w-full sm:w-[460px] bg-white h-full shadow-2xl border-l border-[#EAECEF] flex flex-col">
+            <div className="px-5 py-4 border-b border-[#EAECEF] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#C59B42]" />
+                <h3 className="text-sm font-bold text-[#111827]">New Mail</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setComposeOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-[#F1F5F9] text-[#64748B]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendCompose} className="flex-1 flex flex-col overflow-hidden">
+              <div className="p-5 space-y-4 overflow-y-auto flex-1">
+                <div className="grid grid-cols-12 items-start gap-2 border-b border-[#F1F5F9] pb-3">
+                  <span className="col-span-3 text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] pt-1.5">
+                    TO
+                  </span>
+                  <div className="col-span-9 space-y-2 relative">
+                    {(() => {
+                      const selectedContact =
+                        contacts.find((c) => String(c.userId) === String(toRecipientId)) ||
+                        contacts[0] ||
+                        null
+                      return (
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => setToDropdownOpen((o) => !o)}
+                            className="w-full flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#0B1221] px-2.5 py-1.5 text-left text-xs transition-colors"
+                          >
+                            {selectedContact ? (
+                              <span className="flex items-center gap-2 min-w-0">
+                                <BankLogoBadge
+                                  bankName={selectedContact.bankName || selectedContact.displayName}
+                                  size={20}
+                                />
+                                <span className="truncate font-semibold text-[#111827]">
+                                  {selectedContact.bankName} — {selectedContact.displayName}
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="text-[#94A3B8]">Select recipient...</span>
+                            )}
+                            <ChevronDown size={14} className="text-[#64748B] flex-shrink-0" />
+                          </button>
+
+                          {toDropdownOpen && contacts.length > 0 && (
+                            <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-[#E2E8F0] rounded-xl shadow-xl max-h-56 overflow-y-auto py-1">
+                              {contacts.map((c) => {
+                                const isSel = String(c.userId) === String(toRecipientId)
+                                return (
+                                  <button
+                                    key={c.userId}
+                                    type="button"
+                                    onClick={() => {
+                                      setToRecipientId(String(c.userId))
+                                      setToCustomEmail('')
+                                      setToDropdownOpen(false)
+                                    }}
+                                    className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-xs hover:bg-[#F8FAFC] ${
+                                      isSel ? 'bg-[#F1F5F9] font-semibold' : ''
+                                    }`}
+                                  >
+                                    <BankLogoBadge
+                                      bankName={c.bankName || c.displayName}
+                                      size={22}
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                      <p className="text-[#111827] font-semibold truncate">
+                                        {c.bankName} — {c.displayName}
+                                      </p>
+                                      <p className="text-[10px] text-[#64748B] truncate">
+                                        {c.email}
+                                      </p>
+                                    </div>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })()}
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="email"
+                        className="flex-1 text-xs text-[#475569] placeholder-[#94A3B8] focus:outline-none px-1"
+                        placeholder="Or enter recipient email directly..."
+                        value={toCustomEmail}
+                        onChange={(e) => setToCustomEmail(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowComposeCc((v) => !v)}
+                        className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
+                          showComposeCc
+                            ? 'bg-[#0B1221] text-white'
+                            : 'text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#111827]'
+                        }`}
+                      >
+                        Cc
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {showComposeCc && (
+                  <div className="grid grid-cols-12 items-center gap-2 border-b border-[#F1F5F9] pb-2.5">
+                    <span className="col-span-3 text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
+                      CC
+                    </span>
+                    <input
+                      type="text"
+                      className="col-span-9 text-xs text-[#111827] placeholder-[#94A3B8] focus:outline-none"
+                      placeholder="cc@bank.local, audit@orbitpay.local..."
+                      value={ccEmails}
+                      onChange={(e) => setCcEmails(e.target.value)}
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-1.5 border-b border-[#F1F5F9] pb-3">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] mr-1">
+                    Templates
+                  </span>
+                  {QUICK_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.label}
+                      type="button"
+                      onClick={() => {
+                        setSubject(tpl.subject)
+                        setBody(tpl.body)
+                      }}
+                      className="rounded-lg border border-[#E2E8F0] hover:border-[#0B1221] px-2.5 py-1 text-[11px] font-medium text-[#334155]"
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="border-b border-[#F1F5F9] pb-2">
+                  <input
+                    type="text"
+                    className="w-full text-sm font-semibold text-[#111827] placeholder-[#94A3B8] focus:outline-none"
+                    placeholder="Subject"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <textarea
+                  rows={10}
+                  className="w-full text-sm text-[#111827] placeholder-[#94A3B8] focus:outline-none resize-none"
+                  placeholder="Write governance directive, query, or mail..."
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                  required
+                />
+
+                {attachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    {attachments.map((att, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-1 text-xs"
+                      >
+                        <Paperclip size={12} className="text-[#C59B42]" />
+                        <span className="max-w-[160px] truncate font-medium">{att.fileName}</span>
+                        <span className="text-[#64748B]">({formatBytes(att.sizeBytes)})</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAttachments((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-[#DC2626]"
+                        >
+                          <X size={12} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="px-5 py-3.5 border-t border-[#EAECEF] bg-[#F8FAFC] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#111827] cursor-pointer">
+                    <Paperclip size={14} />
+                    <span>Attach File</span>
+                    <input
+                      type="file"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => handleComposeFiles(e, false)}
+                    />
+                  </label>
+                  <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[#64748B]">
+                    <Clock size={11} />
+                    <span>{formatGmailFullDate(new Date().toISOString())}</span>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setComposeOpen(false)}
+                    className="px-4 py-2 text-xs font-semibold text-[#64748B] hover:text-[#111827]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    className="rounded-xl bg-[#0B1221] hover:bg-[#162038] text-white text-xs font-semibold py-2 px-5 inline-flex items-center gap-1.5"
+                  >
+                    {sending ? <Spinner size={14} color="white" /> : <Send size={13} />}
+                    <span>Send Mail</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* IN-APP DELETE CONFIRMATION MODAL */}
+      {confirmDeleteOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !deletingForever && setConfirmDeleteOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-sm w-full border border-[#E2E8F0] shadow-2xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#FEF2F2] text-[#DC2626] flex items-center justify-center flex-shrink-0">
+                <Trash2 size={18} />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-[#111827]">Delete Mail Permanently</h3>
+                <p className="text-xs text-[#64748B] mt-1 leading-relaxed">
+                  Permanently delete {selectedIds.length} selected mail{selectedIds.length > 1 ? 's' : ''}? This action cannot be undone.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingForever}
+                onClick={() => setConfirmDeleteOpen(false)}
+                className="rounded-xl border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingForever}
+                onClick={executeBulkDeleteForever}
+                className="rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                {deletingForever ? <Spinner size={13} color="white" /> : <Trash2 size={13} />}
+                <span>Delete Permanently</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ATTACHMENT IMAGE PREVIEW MODAL */}
+      {previewAttachment && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setPreviewAttachment(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3 border-b border-[#EAECEF] flex items-center justify-between">
+              <span className="text-sm font-bold text-[#111827]">{previewAttachment.fileName}</span>
+              <button
+                type="button"
+                onClick={() => setPreviewAttachment(null)}
+                className="p-1.5 rounded-lg hover:bg-[#F1F5F9]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-4 bg-[#0B1221] flex justify-center max-h-[75vh]">
+              <img
+                src={previewAttachment.dataUrl}
+                alt={previewAttachment.fileName}
+                className="max-h-[68vh] w-auto object-contain rounded"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

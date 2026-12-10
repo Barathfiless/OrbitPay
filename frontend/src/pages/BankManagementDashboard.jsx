@@ -1,0 +1,814 @@
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import {
+  Home,
+  FileSpreadsheet,
+  Inbox,
+  UserPlus,
+  UserMinus,
+  Users,
+  CreditCard,
+  BookOpen,
+  Mail,
+  Settings,
+  CheckCircle2,
+  Clock,
+  Save,
+  Send,
+  Lock,
+} from 'lucide-react'
+import toast from 'react-hot-toast'
+import PortalHeader from '../components/PortalHeader.jsx'
+import BankingLoader from '../components/BankingLoader.jsx'
+import MailWorkspace from '../components/MailWorkspace.jsx'
+import PhotoUploadField from '../components/PhotoUploadField.jsx'
+import Spinner from '../components/Spinner.jsx'
+import {
+  BankCreationFormView,
+  BankRequestApprovalView,
+  BankAccountCreationView,
+  BankAccountDeletionView,
+  BankCustomersAccountDetailsView,
+  BankVirtualCardPublishView,
+  BankPassbookLedgerView,
+} from '../components/BankManagementViews.jsx'
+import {
+  getMyBank,
+  registerBank,
+  updateBankSettings,
+  updateFormSchema,
+  getBankAccountRequests,
+  reviewAccountRequest,
+  createCustomerAccountDirectly,
+  deleteCustomerAccount,
+  getBankVirtualCards,
+  publishVirtualCard,
+  toggleVirtualCardStatus,
+  rotateVirtualCardToken,
+} from '../api/bank'
+import { notifyPortalNotificationsUpdated } from '../api/notifications'
+
+const DEFAULT_KYC_TEMPLATE = [
+  { name: 'full_name', label: 'Full Legal Name', type: 'text', required: true, placeholder: 'As per PAN / Aadhaar', options: [] },
+  { name: 'pan_number', label: 'PAN Card', type: 'text', required: true, placeholder: 'ABCDE1234F', options: [] },
+  { name: 'aadhaar_number', label: 'Aadhaar', type: 'text', required: true, placeholder: 'XXXX-XXXX-XXXX', options: [] },
+  {
+    name: 'mobile_number',
+    label: 'Mobile Number',
+    type: 'tel',
+    required: true,
+    placeholder: 'Active mobile number (ideally linked to Aadhaar for faster e-KYC/OTPs)',
+    options: [],
+  },
+  { name: 'residential_address', label: 'Address', type: 'textarea', required: true, placeholder: 'Door No, Street, Locality', options: [] },
+  { name: 'pincode', label: 'Pincode', type: 'text', required: true, placeholder: '6-digit Pincode (auto-detects State, District, City)', options: [] },
+  { name: 'state', label: 'State', type: 'text', required: true, placeholder: 'Auto-detected from Pincode', options: [] },
+  { name: 'district', label: 'District', type: 'text', required: true, placeholder: 'Auto-detected from Pincode', options: [] },
+  { name: 'city', label: 'City', type: 'text', required: true, placeholder: 'Auto-detected from Pincode', options: [] },
+  { name: 'account_type', label: 'Account Type', type: 'select', required: true, placeholder: '', options: ['Savings Account', 'Current Account'] },
+  { name: 'passport_photo', label: 'Passport Photo (PDF or Image)', type: 'document', required: true, placeholder: 'Upload Passport Photo (PDF or Image)', options: [] },
+  { name: 'pan_proof', label: 'PAN Card Proof (PDF or Image)', type: 'document', required: true, placeholder: 'Upload PAN Card (PDF or Image)', options: [] },
+  { name: 'aadhaar_proof', label: 'Aadhaar Proof (PDF or Image)', type: 'document', required: true, placeholder: 'Upload Aadhaar (PDF or Image)', options: [] },
+]
+
+const SIDEBAR_ITEMS = [
+  { id: 'home', label: 'Home', icon: Home },
+  { id: 'creation-form', label: 'Creation Form', icon: FileSpreadsheet },
+  { id: 'request-approval', label: 'Request Approval', icon: Inbox },
+  { id: 'account-creation', label: 'Account Creation', icon: UserPlus },
+  { id: 'account-deletion', label: 'Account Deletion', icon: UserMinus },
+  { id: 'customers-details', label: 'Customers Account Details', icon: Users },
+  { id: 'virtual-card', label: 'Virtual Card / Publish', icon: CreditCard },
+  { id: 'passbook', label: 'Passbook Ledger', icon: BookOpen },
+  { id: 'mail', label: 'Mails', icon: Mail },
+  { id: 'settings', label: 'Settings', icon: Settings },
+]
+
+function StatusTag({ status }) {
+  const styles =
+    status === 'APPROVED'
+      ? 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
+      : status === 'REJECTED'
+      ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
+      : 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
+
+  return (
+    <span className={`inline-block text-xs font-mono font-semibold uppercase px-3 py-1 rounded-full border ${styles}`}>
+      {status.replace('_', ' ')}
+    </span>
+  )
+}
+
+export default function BankManagementDashboard() {
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [bank, setBank] = useState(null)
+  const [activeNav, setActiveNav] = useState('home')
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [mailUnreadCount, setMailUnreadCount] = useState(0)
+
+  // Bank Onboarding / Settings state
+  const [bankName, setBankName] = useState('')
+  const [organizationEmail, setOrganizationEmail] = useState('')
+  const [address, setAddress] = useState('')
+  const [locationImageProof, setLocationImageProof] = useState('')
+  const [submittingBank, setSubmittingBank] = useState(false)
+  const [savingSettings, setSavingSettings] = useState(false)
+
+  // Creation Form state
+  const [fields, setFields] = useState([])
+  const [savingSchema, setSavingSchema] = useState(false)
+
+  // Requests, Accounts & Virtual Cards state
+  const [requests, setRequests] = useState([])
+  const [virtualCards, setVirtualCards] = useState([])
+  const [reqFilter, setReqFilter] = useState('')
+  const [reviewingId, setReviewingId] = useState(null)
+  const [deletingId, setDeletingId] = useState(null)
+  const [busyCardReqId, setBusyCardReqId] = useState(null)
+  const [publishingAllCards, setPublishingAllCards] = useState(false)
+
+  // Manual Account Creation state
+  const [directForm, setDirectForm] = useState({
+    customerName: '',
+    customerEmail: '',
+    customerPhone: '',
+    panNumber: '',
+    aadhaarNumber: '',
+    address: '',
+    pincode: '',
+    state: '',
+    district: '',
+    city: '',
+    accountType: 'Savings Account',
+    initialDepositInr: '10000',
+    passportPhoto: '',
+    panProof: '',
+    aadhaarProof: '',
+  })
+  const [creatingDirect, setCreatingDirect] = useState(false)
+  const [rotatingCardId, setRotatingCardId] = useState(null)
+
+  const loadBankAndRequests = useCallback(async (silent = false) => {
+    if (silent) setRefreshing(true)
+    else setLoading(true)
+    try {
+      const data = await getMyBank()
+      if (data && data.registered === false) {
+        setBank(null)
+      } else {
+        setBank(data)
+        setBankName(data.bankName || '')
+        setOrganizationEmail(data.organizationEmail || '')
+        setAddress(data.address || '')
+        setLocationImageProof(data.locationImageProof || '')
+        setFields(data.formSchema?.length ? data.formSchema : DEFAULT_KYC_TEMPLATE)
+        if (data.status === 'APPROVED') {
+          const [reqs, cards] = await Promise.all([
+            getBankAccountRequests(),
+            getBankVirtualCards().catch(() => []),
+          ])
+          setRequests(Array.isArray(reqs) ? reqs : [])
+          setVirtualCards(Array.isArray(cards) ? cards : [])
+        }
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load institution profile')
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadBankAndRequests(false)
+  }, [loadBankAndRequests])
+
+  const handleRegisterBank = async (e) => {
+    e.preventDefault()
+    if (!bankName.trim() || !organizationEmail.trim() || !address.trim()) {
+      toast.error('Fill Bank Name, Organization Email, and Address')
+      return
+    }
+    if (!locationImageProof) {
+      toast.error('Upload or capture Location Image Proof')
+      return
+    }
+    setSubmittingBank(true)
+    try {
+      const saved = await registerBank({
+        bankName: bankName.trim(),
+        organizationEmail: organizationEmail.trim(),
+        address: address.trim(),
+        locationImageProof,
+      })
+      setBank(saved)
+      notifyPortalNotificationsUpdated()
+      toast.success('Institution submitted to Super Admin for validation')
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to submit bank registration')
+    } finally {
+      setSubmittingBank(false)
+    }
+  }
+
+  const handleSaveSettings = async (e) => {
+    e.preventDefault()
+    if (!bankName.trim() || !organizationEmail.trim() || !address.trim()) {
+      toast.error('Fill Bank Name, Organization Email, and Address')
+      return
+    }
+    if (!locationImageProof) {
+      toast.error('Location Image Proof is required')
+      return
+    }
+    setSavingSettings(true)
+    try {
+      const updated = await updateBankSettings({
+        bankName: bankName.trim(),
+        organizationEmail: organizationEmail.trim(),
+        address: address.trim(),
+        locationImageProof,
+      })
+      setBank(updated)
+      notifyPortalNotificationsUpdated()
+      toast.success('Bank details and location image updated!')
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update bank settings')
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
+  const handleSaveFormSchema = async () => {
+    const validFields = fields.filter((f) => f.label && f.label.trim())
+    if (validFields.length === 0) {
+      toast.error('Add at least one field with a label')
+      return
+    }
+    setSavingSchema(true)
+    try {
+      const updated = await updateFormSchema(validFields)
+      setBank(updated)
+      setFields(updated.formSchema)
+      notifyPortalNotificationsUpdated()
+      toast.success('Customer onboarding form published')
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save form schema')
+    } finally {
+      setSavingSchema(false)
+    }
+  }
+
+  const handleApproveAndMoveToCards = async (req) => {
+    setReviewingId(req.id)
+    try {
+      await reviewAccountRequest(req.id, true, '')
+      notifyPortalNotificationsUpdated()
+      toast.success(`Approved ${req.customerName} — moved to Virtual Card / Publish`)
+      await loadBankAndRequests(true)
+      setActiveNav('virtual-card')
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to approve request')
+    } finally {
+      setReviewingId(null)
+    }
+  }
+
+  const handleRejectWithIssue = async (id, issueText) => {
+    setReviewingId(id)
+    try {
+      await reviewAccountRequest(id, false, issueText)
+      notifyPortalNotificationsUpdated()
+      toast.success('Request rejected with issue details sent to customer')
+      await loadBankAndRequests(true)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to reject request')
+    } finally {
+      setReviewingId(null)
+    }
+  }
+
+  const handleDirectAccountCreate = async (e) => {
+    e.preventDefault()
+    if (!directForm.customerName.trim() || !directForm.customerEmail.trim()) {
+      toast.error('Enter customer full name and email')
+      return
+    }
+    const dep = parseFloat(directForm.initialDepositInr) || 0
+    setCreatingDirect(true)
+    try {
+      const created = await createCustomerAccountDirectly({
+        customerName: directForm.customerName.trim(),
+        customerEmail: directForm.customerEmail.trim(),
+        customerPhone: directForm.customerPhone.trim() || undefined,
+        initialDepositMinor: dep > 0 ? Math.round(dep * 100) : 1000000,
+        formData: {
+          full_name: directForm.customerName.trim(),
+          pan_number: directForm.panNumber.trim(),
+          aadhaar_number: directForm.aadhaarNumber.trim(),
+          mobile_number: directForm.customerPhone.trim(),
+          residential_address: directForm.address.trim(),
+          pincode: directForm.pincode.trim(),
+          state: directForm.state.trim(),
+          district: directForm.district.trim(),
+          city: directForm.city.trim(),
+          account_type: directForm.accountType,
+          ...(directForm.passportPhoto ? { passport_photo: directForm.passportPhoto } : {}),
+          ...(directForm.panProof ? { pan_proof: directForm.panProof } : {}),
+          ...(directForm.aadhaarProof ? { aadhaar_proof: directForm.aadhaarProof } : {}),
+          created_by: 'Manual Bank Onboarding',
+        },
+      })
+      toast.success(`Account ${created.accountNumber} created for ${created.customerName}`)
+      notifyPortalNotificationsUpdated()
+      setDirectForm({
+        customerName: '',
+        customerEmail: '',
+        customerPhone: '',
+        panNumber: '',
+        aadhaarNumber: '',
+        address: '',
+        pincode: '',
+        state: '',
+        district: '',
+        city: '',
+        accountType: 'Savings Account',
+        initialDepositInr: '10000',
+        passportPhoto: '',
+        panProof: '',
+        aadhaarProof: '',
+      })
+      await loadBankAndRequests(true)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to create customer account')
+    } finally {
+      setCreatingDirect(false)
+    }
+  }
+
+  const handleDeleteAccount = async (requestId) => {
+    setDeletingId(requestId)
+    try {
+      await deleteCustomerAccount(requestId)
+      notifyPortalNotificationsUpdated()
+      toast.success('Customer bank account deleted')
+      await loadBankAndRequests(true)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete account')
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
+  const handlePublishCard = async (requestId, network) => {
+    setBusyCardReqId(requestId)
+    try {
+      const card = await publishVirtualCard(requestId, network)
+      notifyPortalNotificationsUpdated()
+      toast.success(`Published unique ${card.network} card ending in ${card.cardNumber.slice(-4)}`)
+      await loadBankAndRequests(true)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to publish virtual card')
+    } finally {
+      setBusyCardReqId(null)
+    }
+  }
+
+  const handlePublishAllCards = async (requestIds, network) => {
+    if (!requestIds?.length) return
+    setPublishingAllCards(true)
+    let issuedCount = 0
+    try {
+      for (const reqId of requestIds) {
+        await publishVirtualCard(reqId, network)
+        issuedCount += 1
+      }
+      notifyPortalNotificationsUpdated()
+      toast.success(`Published ${issuedCount} unique ${network} virtual card${issuedCount === 1 ? '' : 's'}`)
+      await loadBankAndRequests(true)
+    } catch (err) {
+      toast.error(err.response?.data?.message || `Published ${issuedCount} card(s) before an error occurred`)
+      if (issuedCount > 0) await loadBankAndRequests(true)
+    } finally {
+      setPublishingAllCards(false)
+    }
+  }
+
+  const handleToggleCardStatus = async (cardId, freeze) => {
+    try {
+      await toggleVirtualCardStatus(cardId, freeze)
+      toast.success(freeze ? 'Virtual card frozen' : 'Virtual card activated')
+      await loadBankAndRequests(true)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update card status')
+    }
+  }
+
+  const handleRotateCardToken = async (cardId) => {
+    setRotatingCardId(cardId)
+    try {
+      const updated = await rotateVirtualCardToken(cardId)
+      toast.success(`Rotated card token — new ending ${updated.cardNumber.slice(-4)}`)
+      await loadBankAndRequests(true)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to rotate card token')
+    } finally {
+      setRotatingCardId(null)
+    }
+  }
+
+  const analytics = useMemo(() => {
+    const total = requests.length
+    const approved = requests.filter((r) => r.status === 'APPROVED').length
+    const pending = requests.filter((r) => r.status === 'PENDING').length
+    const rejected = requests.filter((r) => r.status === 'REJECTED').length
+    return { total, approved, pending, rejected }
+  }, [requests])
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC]">
+        <PortalHeader onRefresh={() => loadBankAndRequests(true)} refreshing={refreshing} />
+        <BankingLoader
+          title="Institution Workspace"
+          subtitle="Loading bank profile and account records..."
+        />
+      </div>
+    )
+  }
+
+  const needsOnboarding = !bank || bank.status === 'REJECTED'
+  const isApproved = bank?.status === 'APPROVED'
+  const pendingCount = requests.filter((r) => r.status === 'PENDING').length
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+      <PortalHeader
+        onToggleSidebar={() => setMobileMenuOpen((v) => !v)}
+        onRefresh={() => loadBankAndRequests(true)}
+        refreshing={refreshing}
+      />
+
+      {needsOnboarding ? (
+        <main className="max-w-4xl w-full mx-auto px-4 sm:px-8 py-10 space-y-6">
+          {bank?.status === 'REJECTED' && (
+            <div className="panel border-l-4 border-l-[#DC2626] p-5 bg-[#FEF2F2]">
+              <p className="text-sm font-semibold text-[#DC2626]">Previous Registration Rejected</p>
+              <p className="text-sm text-[#7F1D1D] mt-1">
+                {bank.rejectionReason || 'Please update your details and resubmit.'}
+              </p>
+            </div>
+          )}
+
+          <div className="panel p-6 sm:p-8">
+            <form onSubmit={handleRegisterBank} className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <label className="block section-label mb-2">
+                    Bank / Institution Name <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. State Bank of India"
+                    className="input-field"
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="block section-label mb-2">
+                    Organization Email <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="nodal.desk@bank.com"
+                    className="input-field"
+                    value={organizationEmail}
+                    onChange={(e) => setOrganizationEmail(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block section-label mb-2">
+                  Registered Branch / Headquarters Address <span className="text-[#DC2626]">*</span>
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  placeholder="Building, Street, City, State, PIN"
+                  className="input-field"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+              </div>
+
+              <PhotoUploadField
+                label="Location Image Proof (Branch / Signage / Geo Photo) *"
+                value={locationImageProof}
+                onChange={setLocationImageProof}
+                hint="Upload an image from your device or take a photo with your camera"
+              />
+
+              <button type="submit" disabled={submittingBank} className="btn-primary py-3 px-8">
+                {submittingBank ? <Spinner size={16} color="white" /> : <Send size={16} />}
+                <span>{bank?.status === 'REJECTED' ? 'Resubmit Bank Details' : 'Submit Bank Details'}</span>
+              </button>
+            </form>
+          </div>
+        </main>
+      ) : (
+        <div className="flex-1 flex relative">
+          {mobileMenuOpen && (
+            <div
+              onClick={() => setMobileMenuOpen(false)}
+              className="fixed inset-0 z-30 bg-[#02070B]/60 lg:hidden"
+            />
+          )}
+
+          {/* Left Sidebar (Clean — no Institution box, no Refresh button) */}
+          <aside
+            className={`fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] w-64 bg-[#02070B] text-white border-r border-white/10 flex flex-col transition-transform duration-200 flex-shrink-0 ${
+              mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+            }`}
+          >
+            <div className="p-4 overflow-y-auto flex-1">
+              <nav className="space-y-1">
+                {SIDEBAR_ITEMS.map(({ id, label, icon: Icon }) => {
+                  const isActive = activeNav === id
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setActiveNav(id)
+                        setMobileMenuOpen(false)
+                      }}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                        isActive
+                          ? 'bg-[#1C48F2] text-white'
+                          : 'text-white/75 hover:text-white hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon size={17} className={`flex-shrink-0 ${isActive ? 'text-white' : 'text-[#2DD4BF]'}`} />
+                        <span className="truncate">{label}</span>
+                      </span>
+                      {id === 'request-approval' && pendingCount > 0 && (
+                        <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-[#0FA89A] text-[#031F1C]">
+                          {pendingCount}
+                        </span>
+                      )}
+                      {id === 'mail' && mailUnreadCount > 0 && (
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#1C48F2] text-white border border-white/25">
+                          {mailUnreadCount}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </nav>
+            </div>
+          </aside>
+
+          {/* Main Content Area (No Page Headings) */}
+          <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+            {bank.status === 'PENDING_APPROVAL' && (
+              <div className="panel border-l-4 border-l-[#D97706] p-5 bg-[#FFFBEB] flex items-start gap-3">
+                <Clock size={20} className="text-[#B45309] flex-shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="text-base font-semibold text-[#92400E]">
+                    Awaiting Super Admin Approval
+                  </h2>
+                  <p className="text-sm text-[#B45309] mt-0.5">
+                    You can review Home or update Settings. Creation Form, Request Approval, Accounts, and Virtual Cards unlock once approved.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* 1. HOME */}
+            {activeNav === 'home' && (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  {[
+                    { label: 'Total Applications', value: analytics.total, color: 'text-[#111827]' },
+                    { label: 'Pending Approval', value: analytics.pending, color: 'text-[#D97706]' },
+                    { label: 'Created Accounts', value: analytics.approved, color: 'text-[#059669]' },
+                    { label: 'Published Virtual Cards', value: virtualCards.length, color: 'text-[#1C48F2]' },
+                  ].map((kpi) => (
+                    <div key={kpi.label} className="panel p-5">
+                      <p className="section-label">{kpi.label}</p>
+                      <p className={`text-3xl font-semibold tabular-nums mt-2 ${kpi.color}`}>
+                        {kpi.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="panel p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  <div className="lg:col-span-7 space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-lg font-semibold text-[#111827]">Institution Details</h2>
+                      <StatusTag status={bank.status} />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                      <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
+                        <p className="section-label">Organization Email</p>
+                        <p className="font-medium text-[#111827] mt-1">{bank.organizationEmail}</p>
+                      </div>
+                      <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
+                        <p className="section-label">Registered Address</p>
+                        <p className="font-medium text-[#111827] mt-1">{bank.address}</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setActiveNav('settings')}
+                        className="btn-secondary"
+                      >
+                        Update Details & Image →
+                      </button>
+                      {isApproved && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveNav('account-creation')}
+                          className="btn-teal"
+                        >
+                          Create Customer Account →
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="lg:col-span-5">
+                    <p className="section-label mb-2">Location Image Proof</p>
+                    {bank.locationImageProof ? (
+                      <img
+                        src={bank.locationImageProof}
+                        alt={bank.bankName}
+                        className="w-full h-44 object-cover rounded-xl border border-[#E5E7EB]"
+                      />
+                    ) : (
+                      <div className="h-44 rounded-xl border border-dashed border-[#D1D5DB] flex items-center justify-center text-sm text-[#9CA3AF]">
+                        No location image uploaded
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Locked Gate for Unapproved Banks */}
+            {!isApproved && !['home', 'mail', 'settings'].includes(activeNav) && (
+              <div className="panel p-10 text-center space-y-2">
+                <Lock size={28} className="text-[#D97706] mx-auto" />
+                <h2 className="text-lg font-semibold text-[#111827]">Pending Super Admin Validation</h2>
+                <p className="text-sm text-[#4B5563] max-w-md mx-auto">
+                  This module unlocks automatically once Super Admin approves your institution profile.
+                </p>
+              </div>
+            )}
+
+            {/* 2. CREATION FORM */}
+            {isApproved && activeNav === 'creation-form' && (
+              <BankCreationFormView
+                fields={fields}
+                setFields={setFields}
+                defaultTemplate={DEFAULT_KYC_TEMPLATE}
+                savingSchema={savingSchema}
+                onSaveSchema={handleSaveFormSchema}
+              />
+            )}
+
+            {/* 3. REQUEST APPROVAL */}
+            {isApproved && activeNav === 'request-approval' && (
+              <BankRequestApprovalView
+                requests={requests}
+                reqFilter={reqFilter}
+                setReqFilter={setReqFilter}
+                onApproveAndMoveToCards={handleApproveAndMoveToCards}
+                onRejectWithIssue={handleRejectWithIssue}
+                busyId={reviewingId}
+              />
+            )}
+
+            {/* 4. ACCOUNT CREATION */}
+            {isApproved && activeNav === 'account-creation' && (
+              <BankAccountCreationView
+                form={directForm}
+                setForm={setDirectForm}
+                creating={creatingDirect}
+                onSubmit={handleDirectAccountCreate}
+              />
+            )}
+
+            {/* 5. ACCOUNT DELETION */}
+            {isApproved && activeNav === 'account-deletion' && (
+              <BankAccountDeletionView
+                requests={requests}
+                onDeleteAccount={handleDeleteAccount}
+                deletingId={deletingId}
+              />
+            )}
+
+            {/* 6. CUSTOMERS ACCOUNT DETAILS */}
+            {isApproved && activeNav === 'customers-details' && (
+              <BankCustomersAccountDetailsView
+                requests={requests}
+                virtualCards={virtualCards}
+              />
+            )}
+
+            {/* 7. VIRTUAL CARD / PUBLISH */}
+            {isApproved && activeNav === 'virtual-card' && (
+              <BankVirtualCardPublishView
+                bank={bank}
+                requests={requests}
+                virtualCards={virtualCards}
+                onPublishCard={handlePublishCard}
+                onPublishAllCards={handlePublishAllCards}
+                onToggleCardStatus={handleToggleCardStatus}
+                onRotateCard={handleRotateCardToken}
+                busyCardReqId={busyCardReqId}
+                publishingAllCards={publishingAllCards}
+                rotatingCardId={rotatingCardId}
+              />
+            )}
+
+            {/* 8. PASSBOOK LEDGER */}
+            {isApproved && activeNav === 'passbook' && (
+              <BankPassbookLedgerView bank={bank} />
+            )}
+
+            {/* 9. MAILS */}
+            {activeNav === 'mail' && (
+              <MailWorkspace onUnreadChange={setMailUnreadCount} />
+            )}
+
+            {/* 9. SETTINGS */}
+            {activeNav === 'settings' && (
+              <div className="panel p-6 sm:p-8 space-y-5">
+                <form onSubmit={handleSaveSettings} className="space-y-5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                      <label className="block section-label mb-2">
+                        Bank / Institution Name <span className="text-[#DC2626]">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        className="input-field"
+                        value={bankName}
+                        onChange={(e) => setBankName(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="block section-label mb-2">
+                        Organization Email <span className="text-[#DC2626]">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        className="input-field"
+                        value={organizationEmail}
+                        onChange={(e) => setOrganizationEmail(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block section-label mb-2">
+                      Registered Address <span className="text-[#DC2626]">*</span>
+                    </label>
+                    <textarea
+                      required
+                      rows={3}
+                      className="input-field"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                    />
+                  </div>
+
+                  <PhotoUploadField
+                    label="Location Image Proof *"
+                    value={locationImageProof}
+                    onChange={setLocationImageProof}
+                    hint="Upload a new branch photo or capture one with your camera"
+                  />
+
+                  <button type="submit" disabled={savingSettings} className="btn-primary py-3 px-8">
+                    {savingSettings ? <Spinner size={16} color="white" /> : <Save size={16} />}
+                    <span>Save Institution Details</span>
+                  </button>
+                </form>
+              </div>
+            )}
+          </main>
+        </div>
+      )}
+    </div>
+  )
+}

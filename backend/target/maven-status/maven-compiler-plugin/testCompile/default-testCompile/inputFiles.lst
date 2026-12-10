@@ -1,0 +1,6 @@
+D:\GenPay\backend\src\test\java\com\genpay\admin\AdminVerificationTest.java
+D:\GenPay\backend\src\test\java\com\genpay\concurrency\ConcurrencyAndDeadlockTest.java
+D:\GenPay\backend\src\test\java\com\genpay\idempotency\IdempotencyServiceTest.java
+D:\GenPay\backend\src\test\java\com\genpay\request\MoneyRequestStateMachineTest.java
+D:\GenPay\backend\src\test\java\com\genpay\security\SecurityAndOwnershipTest.java
+D:\GenPay\backend\src\test\java\com\genpay\transfer\TransferStateMachineTest.java

@@ -1,0 +1,15 @@
+package com.genpay.transfer;
+
+public enum TransferFailureCode {
+    INSUFFICIENT_FUNDS,
+    DAILY_LIMIT_EXCEEDED,
+    PER_TXN_LIMIT_EXCEEDED,
+    SENDER_FROZEN,
+    RECEIVER_FROZEN,
+    SENDER_CLOSED,
+    RECEIVER_CLOSED,
+    INVALID_PIN,
+    PIN_LOCKED,
+    SYSTEM_ERROR
+}
+

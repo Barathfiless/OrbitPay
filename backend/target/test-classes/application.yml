@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: genpay-test
+  jpa:
+    open-in-view: false
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+  datasource:
+    url: jdbc:h2:mem:genpay_test_db;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+genpay:
+  jwt:
+    secret: "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970337336763979244226452948404D6351"
+    expiration-ms: 3600000
+  faucet:
+    fixed-credit-minor: 100000
+    daily-cap-minor: 500000
+  security:
+    pin-max-attempts: 5
+    pin-lockout-minutes: 15
+  rate-limit:
+    auth-capacity: 1000
+    auth-refill-tokens: 1000
+    auth-refill-seconds: 1
+    lookup-capacity: 1000
+    lookup-refill-tokens: 1000
+    lookup-refill-seconds: 1
+    transfer-capacity: 1000
+    transfer-refill-tokens: 1000
+    transfer-refill-seconds: 1
+    faucet-capacity: 1000
+    faucet-refill-tokens: 1000
+    faucet-refill-seconds: 1
+

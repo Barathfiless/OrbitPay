@@ -1,0 +1,8 @@
+com\genpay\admin\AdminVerificationTest.class
+com\genpay\concurrency\ConcurrencyAndDeadlockTest.class
+com\genpay\transfer\TransferStateMachineTest.class
+com\genpay\idempotency\IdempotencyServiceTest$SampleResult.class
+com\genpay\idempotency\IdempotencyServiceTest$SamplePayload.class
+com\genpay\idempotency\IdempotencyServiceTest.class
+com\genpay\security\SecurityAndOwnershipTest.class
+com\genpay\request\MoneyRequestStateMachineTest.class

@@ -1,0 +1,2 @@
+ALTER TABLE portal_emails
+    ADD COLUMN IF NOT EXISTS cc_emails VARCHAR(500);
