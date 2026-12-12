@@ -21,7 +21,6 @@ export default function PortalHeader({
   const roleLabel = ROLE_LABELS[roleKey] || 'Customer'
   const isAdmin = roleKey === 'ADMIN'
   const isBankManagement = roleKey === 'BANK_MANAGEMENT'
-  const isCustomer = !isAdmin && !isBankManagement
   const [latencyMs, setLatencyMs] = useState(null)
 
   useEffect(() => {
@@ -45,53 +44,27 @@ export default function PortalHeader({
     }
   }, [])
 
-  return (
-    <header
-      className={`sticky top-0 z-40 border-b ${
-        isCustomer
-          ? 'bg-white/85 backdrop-blur-xl text-[#1D1D1F] border-black/[0.06]'
-          : isAdmin
-          ? 'ios-liquid-dark text-white border-white/10'
-          : 'bg-[#02070B] text-white border-white/10'
-      }`}
-    >
-      <div className="w-full h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          {isBankManagement && onToggleSidebar && (
-            <button
-              type="button"
-              onClick={onToggleSidebar}
-              className="lg:hidden p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/10"
-              aria-label="Toggle navigation"
-            >
-              <Menu size={20} />
-            </button>
-          )}
+  const iconButton =
+    'w-8 h-8 rounded-full text-[#1d1d1f] hover:bg-black/[0.06] inline-flex items-center justify-center transition-colors'
 
-          {(isAdmin || isCustomer) && onToggleSidebar && (
+  return (
+    <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl text-[#1d1d1f] border-b border-black/[0.08]">
+      <div className="w-full h-12 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2 min-w-0">
+          {onToggleSidebar && (
             <button
               type="button"
               onClick={onToggleSidebar}
-              className={`flex items-center justify-center transition-colors ${
-                isCustomer
-                  ? 'w-9 h-9 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F]'
-                  : 'p-1.5 rounded-lg text-white/80 hover:text-[#E5C16C] hover:bg-white/10'
-              }`}
-              title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-              aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+              className={`${iconButton} ${isBankManagement ? 'lg:hidden' : ''}`}
+              title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+              aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
             >
-              {isCustomer ? (
-                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
-                  {sidebarOpen ? (
-                    <ChevronLeft size={14} strokeWidth={2.2} />
-                  ) : (
-                    <ChevronRight size={14} strokeWidth={2.2} />
-                  )}
-                </span>
+              {isBankManagement ? (
+                <Menu size={18} strokeWidth={1.75} />
               ) : sidebarOpen ? (
-                <ChevronLeft size={18} />
+                <ChevronLeft size={18} strokeWidth={1.75} />
               ) : (
-                <ChevronRight size={18} />
+                <ChevronRight size={18} strokeWidth={1.75} />
               )}
             </button>
           )}
@@ -101,111 +74,46 @@ export default function PortalHeader({
               type="button"
               onClick={onRefresh}
               disabled={refreshing}
-              title="Refresh Portal Data"
-              aria-label="Refresh Portal Data"
-              className={`flex items-center justify-center transition-colors ${
-                isCustomer
-                  ? 'w-9 h-9 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F]'
-                  : isAdmin
-                  ? 'p-1.5 text-[#E5C16C] hover:text-white'
-                  : 'p-1.5 text-[#2DD4BF] hover:text-white'
-              }`}
+              title="Refresh"
+              aria-label="Refresh"
+              className={iconButton}
             >
-              {isCustomer ? (
-                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
-                  <RotateCw
-                    size={13}
-                    strokeWidth={2.2}
-                    className={refreshing ? 'animate-spin' : ''}
-                  />
-                </span>
-              ) : (
-                <RotateCw size={17} className={refreshing ? 'animate-spin' : ''} />
-              )}
+              <RotateCw size={16} strokeWidth={1.75} className={refreshing ? 'animate-spin' : ''} />
             </button>
           )}
 
-          {isAdmin || isBankManagement ? (
-            <span className="text-lg font-bold tracking-[0.14em] text-[#F8FAFC] select-none">
-              ORBITPAY
-            </span>
-          ) : (
-            <div className="flex items-center gap-2.5">
-              <OrbitLogo light={false} />
-              <span className="hidden sm:inline-flex items-center rounded-full bg-[#F5F5F7] text-[#6E6E73] border border-black/[0.06] px-2.5 py-0.5 text-[11px] font-medium">
-                {roleLabel}
-              </span>
-            </div>
-          )}
+          <OrbitLogo light={false} />
+          <span className="hidden md:inline text-[12px] text-[#6e6e73]">{roleLabel}</span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 sm:gap-4">
           <div
-            className={`hidden md:inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums border ${
-              isCustomer
-                ? 'bg-[#F5F5F7] text-[#1D1D1F] border-black/[0.06]'
-                : isAdmin
-                ? 'bg-white/15 text-white border-white/25'
-                : 'bg-white/10 text-white border-white/15'
-            }`}
+            className="hidden md:inline-flex items-center gap-1.5 text-[12px] text-[#6e6e73] tabular-nums"
             title="Live network latency"
           >
             <Wifi
               size={13}
+              strokeWidth={1.75}
               className={
-                latencyMs === null
-                  ? isCustomer
-                    ? 'text-[#86868B]'
-                    : 'text-white/60'
-                  : latencyMs <= 80
-                    ? 'text-[#18C95B]'
-                    : 'text-[#FACC15]'
+                latencyMs === null ? 'text-[#86868b]' : latencyMs <= 80 ? 'text-[#34c759]' : 'text-[#ff9f0a]'
               }
             />
-            <span>{latencyMs !== null ? `${latencyMs}ms` : '--ms'}</span>
+            <span>{latencyMs !== null ? `${latencyMs} ms` : '—'}</span>
           </div>
 
-          {isCustomer ? (
-            <div className="hidden sm:flex items-center gap-2 rounded-full bg-[#F5F5F7] border border-black/[0.06] pl-1.5 pr-3 py-1">
-              <span className="w-6 h-6 rounded-full bg-[#0071E3] text-white text-[10px] font-bold flex items-center justify-center uppercase">
-                {(user?.displayName || 'U').slice(0, 2)}
-              </span>
-              <span className="text-xs font-semibold text-[#1D1D1F] truncate max-w-[140px]">
-                {user?.displayName}
-              </span>
-              <span className="text-[11px] text-[#6E6E73] truncate max-w-[150px] hidden lg:inline">
-                • {user?.email}
-              </span>
-            </div>
-          ) : (
-            <div className="text-right hidden sm:block leading-tight">
-              <p className="text-sm font-medium text-white">
-                {user?.displayName}
-              </p>
-              <p className="text-xs text-white/65">
-                {user?.email}
-              </p>
-            </div>
-          )}
+          <div className="hidden sm:block text-right leading-tight">
+            <p className="text-[12px] text-[#1d1d1f] truncate max-w-[160px]">{user?.displayName}</p>
+            <p className="text-[11px] text-[#86868b] truncate max-w-[180px]">{user?.email}</p>
+          </div>
 
-          <NotificationBell appleLight={isCustomer} />
+          <NotificationBell appleLight />
 
           {!isAdmin && (
             <button
               onClick={logout}
-              className={
-                isCustomer
-                  ? 'text-xs font-semibold text-[#1D1D1F] bg-[#ECECEE] hover:bg-[#E2E2E7] pr-3.5 pl-1.5 py-1.5 rounded-full transition-colors inline-flex items-center gap-2'
-                  : 'btn-primary py-2 px-5 text-sm'
-              }
+              className="text-[12px] text-[#0066cc] hover:underline inline-flex items-center gap-1"
             >
-              {isCustomer ? (
-                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
-                  <LogOut size={12} strokeWidth={2.2} />
-                </span>
-              ) : (
-                <LogOut size={14} />
-              )}
+              <LogOut size={13} strokeWidth={1.75} />
               <span>Sign Out</span>
             </button>
           )}

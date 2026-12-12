@@ -1,32 +1,28 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Eye, EyeOff, ArrowRight, User, Landmark, ShieldCheck } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { login, register } from '../api/auth'
 import { useAuth } from '../store/authStore.jsx'
 import Spinner from '../components/Spinner.jsx'
-import MsciNetworkMesh, { OrbitLogo } from '../components/MsciNetworkMesh.jsx'
+import { OrbitLogo } from '../components/MsciNetworkMesh.jsx'
 
 const ROLES = [
   {
     id: 'CUSTOMER',
     label: 'Customer',
     shortLabel: 'Customer',
-    icon: User,
-    headline: 'Open verified bank accounts and transact seamlessly.',
-    description:
-      'Choose an approved bank, submit your onboarding form, and unlock transfers once verified.',
+    headline: 'Banking, simplified.',
+    description: 'Open a verified account and move money with nothing in the way.',
     demoEmail: 'demo@genpay.com',
     canRegister: true,
   },
   {
     id: 'BANK_MANAGEMENT',
     label: 'Bank Management',
-    shortLabel: 'Bank Mgmt',
-    icon: Landmark,
-    headline: 'Onboard your institution and manage customer accounts.',
-    description:
-      'Submit bank credentials with branch proof for Super Admin approval, set customer KYC forms, and approve accounts.',
+    shortLabel: 'Bank',
+    headline: 'Your institution. One place.',
+    description: 'Submit your bank, set the customer form, and approve accounts.',
     demoEmail: 'bank@genpay.local',
     canRegister: true,
   },
@@ -34,10 +30,8 @@ const ROLES = [
     id: 'ADMIN',
     label: 'Admin',
     shortLabel: 'Admin',
-    icon: ShieldCheck,
-    headline: 'Validate institutions and authorize banking partners.',
-    description:
-      'Inspect submitted organization details and location proof imagery to approve or reject banks.',
+    headline: 'Every bank, clearly reviewed.',
+    description: 'Check organization details and location proof, then approve or decline.',
     demoEmail: 'admin@genpay.local',
     canRegister: false,
   },
@@ -138,218 +132,193 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-white">
-      {/* LEFT BRAND PANEL (MSCI Obsidian + Subtle Teal Mesh) */}
-      <aside className="relative hidden lg:flex lg:col-span-6 msci-hero-bg text-white flex-col justify-between p-12 overflow-hidden">
-        <MsciNetworkMesh />
-
-        <div className="relative z-10 flex items-center justify-between">
+    <div className="min-h-screen bg-black text-[#f5f5f7] flex flex-col">
+      <header className="h-12 shrink-0 sticky top-0 z-40 bg-black/80 backdrop-blur-xl">
+        <div className="h-full max-w-[1200px] mx-auto px-5 sm:px-8 flex items-center justify-between gap-6">
           <OrbitLogo light />
-          <span className="rounded-full bg-[#0FA89A]/15 text-[#2DD4BF] border border-[#0FA89A]/30 px-3.5 py-1 text-xs font-semibold">
-            Role-Based Portal
-          </span>
-        </div>
-
-        <div className="relative z-10 max-w-md space-y-6 my-auto">
-          <div className="space-y-3">
-            <h1 className="text-3xl xl:text-4xl font-semibold tracking-[-0.03em] leading-[1.15] text-white">
-              {activeRole.headline}
-            </h1>
-            <p className="text-base text-white/80 leading-relaxed">
-              {activeRole.description}
-            </p>
-          </div>
-
-          <div className="space-y-2.5 pt-2">
-            {ROLES.map((role) => {
-              const Icon = role.icon
-              const isSelected = role.id === selectedRole
-              return (
-                <button
-                  key={role.id}
-                  type="button"
-                  onClick={() => handleRoleChange(role.id)}
-                  className={`w-full px-4 py-3.5 rounded-xl border text-left flex items-center justify-between transition-all ${
-                    isSelected
-                      ? 'bg-white/10 border-[#0FA89A] text-white'
-                      : 'bg-white/[0.03] border-white/10 text-white/75 hover:bg-white/[0.06] hover:text-white'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Icon
-                      size={18}
-                      className={isSelected ? 'text-[#2DD4BF]' : 'text-white/50'}
-                    />
-                    <span className="text-sm font-semibold">{role.label}</span>
-                  </div>
-                  {isSelected && (
-                    <span className="text-xs font-medium text-[#2DD4BF]">
-                      Selected
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className="relative z-10 text-xs text-white/60 flex items-center justify-between border-t border-white/10 pt-5">
-          <span>OrbitPay Digital Banking Network</span>
-          <span>Per-Tab Isolated Session</span>
-        </div>
-      </aside>
-
-      {/* RIGHT LOGIN FORM PANEL */}
-      <main className="lg:col-span-6 flex flex-col justify-center px-6 sm:px-12 py-12 bg-white">
-        <div className="w-full max-w-[420px] mx-auto space-y-6">
-          {/* Mobile Brand Mark */}
-          <div className="lg:hidden pb-4 border-b border-[#E5E7EB] flex items-center justify-between">
-            <OrbitLogo light={false} />
-            <span className="text-xs font-semibold text-[#1C48F2]">
-              {activeRole.shortLabel}
-            </span>
-          </div>
-
-          <div>
-            <p className="text-sm font-semibold text-[#1C48F2]">
-              {activeRole.label} Portal
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em] text-[#111827] mt-1">
-              {authMode === 'register'
-                ? `Create ${activeRole.label} account`
-                : 'Sign in to OrbitPay'}
-            </h2>
-            <p className="text-sm text-[#4B5563] mt-1.5">
-              Choose your role and enter your credentials to continue.
-            </p>
-          </div>
-
-          {/* Pill Role Switcher */}
-          <div
-            role="tablist"
-            aria-label="Select login role"
-            className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[#F3F4F6] border border-[#E5E7EB]"
-          >
+          <nav aria-label="Choose a portal" className="flex items-center gap-5 sm:gap-8">
             {ROLES.map((role) => {
               const isSelected = role.id === selectedRole
               return (
                 <button
                   key={role.id}
                   type="button"
-                  role="tab"
-                  aria-selected={isSelected}
                   onClick={() => handleRoleChange(role.id)}
-                  className={`py-2.5 px-2 rounded-full text-sm font-medium transition-all ${
-                    isSelected
-                      ? 'bg-[#1C48F2] text-white'
-                      : 'text-[#4B5563] hover:text-[#111827]'
+                  className={`text-[12px] tracking-[-0.01em] transition-opacity ${
+                    isSelected ? 'text-white opacity-100' : 'text-white/80 hover:text-white'
                   }`}
                 >
                   {role.shortLabel}
                 </button>
               )
             })}
+          </nav>
+        </div>
+      </header>
+
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-2">
+        <section className="relative flex items-center bg-black px-6 sm:px-12 lg:px-16 xl:px-24 py-16 lg:py-24 overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(0,113,227,0.28),transparent_68%)]"
+          />
+          <div className="relative max-w-[540px]">
+            <p className="text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-white">
+              {activeRole.label}
+            </p>
+            <h1 className="mt-1 text-[40px] sm:text-[56px] font-semibold tracking-[-0.03em] leading-[1.05] text-white">
+              {activeRole.headline}
+            </h1>
+            <p className="mt-4 max-w-[420px] text-[19px] sm:text-[21px] leading-[1.19] text-[#a1a1a6]">
+              {activeRole.description}
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-3 text-[19px] sm:text-[21px]">
+              <button
+                type="button"
+                onClick={() => setAuthMode('login')}
+                className="text-[#2997ff] hover:underline"
+              >
+                Sign in <span aria-hidden="true">›</span>
+              </button>
+              {activeRole.canRegister && (
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('register')}
+                  className="text-[#2997ff] hover:underline"
+                >
+                  Create account <span aria-hidden="true">›</span>
+                </button>
+              )}
+            </div>
           </div>
+        </section>
 
-          {/* Credentials Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {authMode === 'register' && (
-              <div>
-                <label className="block section-label mb-1.5">Full Name</label>
-                <input
-                  type="text"
-                  className="input-field"
-                  placeholder={
-                    selectedRole === 'BANK_MANAGEMENT'
-                      ? 'e.g. Priya Nair'
-                      : 'e.g. Arjun Mehta'
-                  }
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                />
+        <section className="bg-[#f5f5f7] text-[#1d1d1f] flex flex-col">
+          <div className="flex-1 flex items-center justify-center px-6 sm:px-12 py-14">
+            <div className="w-full max-w-[420px]">
+              <h2 className="text-[32px] sm:text-[40px] font-semibold tracking-[-0.025em] leading-[1.08] text-[#1d1d1f]">
+                {authMode === 'register' ? 'Create your account.' : 'Sign in.'}
+              </h2>
+              <p className="mt-3 text-[17px] leading-[1.47] text-[#6e6e73]">
+                Use your {activeRole.label.toLowerCase()} email to continue.
+              </p>
+
+              <div
+                role="tablist"
+                aria-label="Select login role"
+                className="mt-8 grid grid-cols-3 gap-1 p-1 rounded-[12px] bg-[#e8e8ed]"
+              >
+                {ROLES.map((role) => {
+                  const isSelected = role.id === selectedRole
+                  return (
+                    <button
+                      key={role.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => handleRoleChange(role.id)}
+                      className={`py-2 px-2 rounded-[9px] text-[13px] transition-all ${
+                        isSelected
+                          ? 'bg-white text-[#1d1d1f] shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
+                          : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                      }`}
+                    >
+                      {role.shortLabel}
+                    </button>
+                  )
+                })}
               </div>
-            )}
 
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="section-label">Email Address</label>
+              <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+                {authMode === 'register' && (
+                  <div>
+                    <label className="block section-label mb-1.5">Name</label>
+                    <input
+                      type="text"
+                      className="input-field"
+                      placeholder={
+                        selectedRole === 'BANK_MANAGEMENT' ? 'Priya Nair' : 'Arjun Mehta'
+                      }
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block section-label mb-1.5">Email</label>
+                  <input
+                    type="email"
+                    className="input-field"
+                    placeholder={activeRole.demoEmail}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    autoFocus
+                  />
+                </div>
+
+                <div>
+                  <label className="block section-label mb-1.5">Password</label>
+                  <div className="relative">
+                    <input
+                      type={showPass ? 'text' : 'password'}
+                      className="input-field pr-11"
+                      placeholder="Required"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPass((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#86868b] hover:text-[#1d1d1f] p-1"
+                      aria-label={showPass ? 'Hide password' : 'Show password'}
+                    >
+                      {showPass ? <EyeOff size={18} strokeWidth={1.75} /> : <Eye size={18} strokeWidth={1.75} />}
+                    </button>
+                  </div>
+                </div>
+
+                <button type="submit" disabled={loading} className="btn-primary w-full py-3 mt-2">
+                  {loading ? (
+                    <Spinner size={16} color="white" />
+                  ) : (
+                    <span>{authMode === 'register' ? 'Create account' : 'Sign in'}</span>
+                  )}
+                </button>
+              </form>
+
+              <div className="mt-6 flex items-center justify-between gap-3 text-[14px]">
                 <button
                   type="button"
                   onClick={handleFillDemo}
-                  className="text-xs font-semibold text-[#0FA89A] hover:text-[#0D9488]"
+                  className="text-[#0066cc] hover:underline text-left"
                 >
-                  Autofill demo
+                  Use demo account
                 </button>
+                {activeRole.canRegister && (
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
+                    className="text-[#0066cc] hover:underline flex-shrink-0"
+                  >
+                    {authMode === 'login' ? 'Create account' : 'Sign in'}
+                  </button>
+                )}
               </div>
-              <input
-                type="email"
-                className="input-field"
-                placeholder={activeRole.demoEmail}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-                autoFocus
-              />
+              <p className="mt-3 text-[12px] leading-[1.4] text-[#86868b]">
+                Demo {activeRole.demoEmail}
+              </p>
             </div>
-
-            <div>
-              <label className="block section-label mb-1.5">Password</label>
-              <div className="relative">
-                <input
-                  type={showPass ? 'text' : 'password'}
-                  className="input-field pr-11"
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPass((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#111827] p-1"
-                  aria-label={showPass ? 'Hide password' : 'Show password'}
-                >
-                  {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary w-full py-3 text-sm font-semibold"
-            >
-              {loading ? (
-                <Spinner size={16} color="white" />
-              ) : (
-                <>
-                  <span>
-                    {authMode === 'register'
-                      ? `Create ${activeRole.label} Account`
-                      : `Sign In as ${activeRole.label}`}
-                  </span>
-                  <ArrowRight size={15} />
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="pt-4 border-t border-[#E5E7EB] flex items-center justify-between text-xs sm:text-sm">
-            <span className="text-[#6B7280] truncate">
-              Demo: {activeRole.demoEmail}
-            </span>
-            {activeRole.canRegister && (
-              <button
-                type="button"
-                onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
-                className="font-semibold text-[#1C48F2] hover:underline flex-shrink-0 ml-2"
-              >
-                {authMode === 'login' ? 'Create account' : 'Sign in'}
-              </button>
-            )}
           </div>
-        </div>
-      </main>
+
+          <footer className="px-6 sm:px-12 py-5 border-t border-black/[0.08] text-[12px] text-[#6e6e73] flex flex-wrap items-center justify-between gap-2">
+            <span>Copyright © {new Date().getFullYear()} OrbitPay. All rights reserved.</span>
+            <span>Private session</span>
+          </footer>
+        </section>
+      </div>
     </div>
   )
 }

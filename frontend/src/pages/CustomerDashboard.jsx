@@ -477,7 +477,7 @@ export default function CustomerDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC]">
+      <div className="min-h-screen bg-[#f5f5f7]">
         <PortalHeader />
         <BankingLoader
           title="OrbitPay Customer Portal"
@@ -520,7 +520,7 @@ export default function CustomerDashboard() {
 
         {/* LEFT SIDEBAR NAVIGATION (APPLE-STYLE, COLLAPSIBLE) */}
         <aside
-          className={`fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] bg-white border-r border-black/[0.06] flex flex-col justify-between transition-all duration-200 flex-shrink-0 overflow-hidden ${
+          className={`fixed lg:sticky top-12 left-0 z-30 h-[calc(100vh-3rem)] bg-[#f5f5f7] border-r border-black/[0.08] flex flex-col justify-between transition-all duration-200 flex-shrink-0 overflow-hidden ${
             sidebarOpen
               ? 'w-64 translate-x-0'
               : 'w-64 -translate-x-full lg:translate-x-0 lg:w-0 lg:border-r-0'
@@ -528,7 +528,7 @@ export default function CustomerDashboard() {
         >
           <div className="p-4 space-y-5 overflow-y-auto w-64">
             {/* Apple-Style Light Wallet Summary Tile */}
-            <div className="p-4 rounded-2xl bg-[#F5F5F7] border border-black/[0.05] space-y-2.5">
+            <div className="p-4 rounded-2xl bg-white border border-black/[0.08] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-[#6E6E73]">
                   Wallet Balance
@@ -577,22 +577,14 @@ export default function CustomerDashboard() {
                         setSidebarOpen(false)
                       }
                     }}
-                    className={`w-full flex items-center justify-between gap-2.5 pl-2 pr-3.5 py-2 rounded-full text-left text-sm font-semibold transition-all ${
+                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-left text-[13px] transition-colors ${
                       isActive
-                        ? 'bg-[#0071E3] text-white shadow-sm'
-                        : 'bg-[#ECECEE]/75 text-[#1D1D1F] hover:bg-[#E2E2E7]'
+                        ? 'bg-[#0071e3] text-white'
+                        : 'text-[#1d1d1f] hover:bg-black/[0.05]'
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`w-7 h-7 rounded-full border-[1.5px] flex items-center justify-center flex-shrink-0 ${
-                          isActive
-                            ? 'border-white/85 text-white'
-                            : 'border-[#1D1D1F]/75 text-[#1D1D1F]'
-                        }`}
-                      >
-                        <Icon size={14} strokeWidth={2.1} />
-                      </span>
+                      <Icon size={16} strokeWidth={1.75} className="flex-shrink-0" />
                       <span className="truncate">{item.label}</span>
                     </span>
                     {badgeCount > 0 && (

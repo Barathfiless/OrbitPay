@@ -78,7 +78,7 @@ function formatDateTime(iso) {
 }
 
 const AVATAR_TONES = [
-  'bg-[#EEF2FF] text-[#1C48F2]',
+  'bg-[#EEF2FF] text-[#0071E3]',
   'bg-[#ECFDF5] text-[#059669]',
   'bg-[#F0FDFA] text-[#0F766E]',
   'bg-[#FEF3C7] text-[#B45309]',
@@ -890,7 +890,7 @@ export default function GpayUpiView({
                           c.displayName
                         )} ${
                           selected
-                            ? 'ring-2 ring-[#1C48F2] ring-offset-2 scale-105'
+                            ? 'ring-2 ring-[#0071E3] ring-offset-2 scale-105'
                             : 'group-hover:scale-105'
                         }`}
                       >
@@ -898,7 +898,7 @@ export default function GpayUpiView({
                       </div>
                       <span
                         className={`text-xs truncate max-w-[76px] ${
-                          selected ? 'font-bold text-[#1C48F2]' : 'font-medium text-[#374151]'
+                          selected ? 'font-bold text-[#0071E3]' : 'font-medium text-[#374151]'
                         }`}
                       >
                         {c.displayName.split(' ')[0]}
@@ -1065,7 +1065,7 @@ export default function GpayUpiView({
                               <div
                                 className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
                                   item.fromMe
-                                    ? 'bg-[#1C48F2] text-white rounded-br-sm'
+                                    ? 'bg-[#0071E3] text-white rounded-br-sm'
                                     : 'bg-white text-[#111827] border border-[#E5E7EB] rounded-bl-sm'
                                 }`}
                               >

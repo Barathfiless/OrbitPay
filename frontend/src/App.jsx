@@ -42,17 +42,19 @@ export default function App() {
         toastOptions={{
           duration: 3200,
           style: {
-            background: '#02070B',
-            color: '#FFFFFF',
-            borderRadius: '9999px',
-            padding: '10px 18px',
-            fontSize: '12px',
-            fontWeight: '500',
-            fontFamily: 'Plus Jakarta Sans, Inter, sans-serif',
-            border: '1px solid rgba(15, 168, 154, 0.45)',
+            background: 'rgba(255, 255, 255, 0.92)',
+            color: '#1d1d1f',
+            borderRadius: '14px',
+            padding: '12px 16px',
+            fontSize: '14px',
+            fontWeight: '400',
+            fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
+            border: '1px solid rgba(0, 0, 0, 0.08)',
+            boxShadow: '0 8px 28px rgba(0, 0, 0, 0.12)',
+            backdropFilter: 'blur(16px)',
           },
-          success: { iconTheme: { primary: '#10B981', secondary: '#FFFFFF' } },
-          error: { iconTheme: { primary: '#EF4444', secondary: '#FFFFFF' } },
+          success: { iconTheme: { primary: '#34c759', secondary: '#FFFFFF' } },
+          error: { iconTheme: { primary: '#ff3b30', secondary: '#FFFFFF' } },
         }}
       />
       <Routes>

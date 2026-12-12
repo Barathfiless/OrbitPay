@@ -29,7 +29,7 @@ const TYPE_META = {
   TRANSFER_SENT: {
     label: 'Transfer Sent',
     icon: ArrowUpRight,
-    badgeClass: 'bg-[#EEF2FF] text-[#1C48F2]',
+    badgeClass: 'bg-[#EEF2FF] text-[#0071E3]',
   },
   TRANSFER_FAILED: {
     label: 'Transfer Alert',
@@ -44,7 +44,7 @@ const TYPE_META = {
   BANK_SUBMISSION: {
     label: 'Institution Review',
     icon: Landmark,
-    badgeClass: 'bg-[#EEF2FF] text-[#1C48F2]',
+    badgeClass: 'bg-[#EEF2FF] text-[#0071E3]',
   },
   BANK_APPROVAL: {
     label: 'Bank Authorization',
@@ -238,17 +238,17 @@ export default function NotificationBell({ appleLight = false }) {
         <div
           role="dialog"
           aria-label="Portal Notifications"
-          className="absolute right-0 mt-3 w-[340px] sm:w-[410px] rounded-xl bg-white text-[#111827] border border-[#E5E7EB] shadow-[0_18px_45px_rgba(2,7,11,0.22)] z-50 overflow-hidden"
+          className="absolute right-0 mt-3 w-[340px] sm:w-[410px] rounded-[18px] bg-white/95 backdrop-blur-xl text-[#1d1d1f] border border-black/[0.08] shadow-[0_12px_40px_rgba(0,0,0,0.12)] z-50 overflow-hidden"
         >
           {/* Header */}
-          <div className="px-4 py-3.5 bg-[#F8FAFC] border-b border-[#E5E7EB] flex items-center justify-between gap-2">
+          <div className="px-4 py-3.5 bg-[#f5f5f7] border-b border-black/[0.08] flex items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-semibold text-[#111827]">
                   Notifications
                 </h3>
                 {unreadCount > 0 && (
-                  <span className="rounded-full bg-[#1C48F2] text-white text-xs font-semibold px-2 py-0.5 leading-none">
+                  <span className="rounded-full bg-[#0071E3] text-white text-xs font-semibold px-2 py-0.5 leading-none">
                     {unreadCount} new
                   </span>
                 )}
@@ -262,7 +262,7 @@ export default function NotificationBell({ appleLight = false }) {
                   type="button"
                   onClick={handleMarkAllRead}
                   disabled={markingAll}
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-[#1C48F2] hover:bg-[#EEF2FF] transition-colors"
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-[#0071E3] hover:bg-[#EEF2FF] transition-colors"
                 >
                   <CheckCheck size={14} />
                   <span>Mark all read</span>
@@ -340,7 +340,7 @@ export default function NotificationBell({ appleLight = false }) {
                     </div>
                     {!item.read && (
                       <span
-                        className="mt-2 w-2 h-2 rounded-full bg-[#1C48F2] flex-shrink-0"
+                        className="mt-2 w-2 h-2 rounded-full bg-[#0071E3] flex-shrink-0"
                         title="Unread"
                       />
                     )}

@@ -59,7 +59,7 @@ function ProofThumbnail({ label, src }) {
           href={src}
           target="_blank"
           rel="noreferrer"
-          className="text-xs font-semibold text-[#1C48F2] hover:underline"
+          className="text-xs font-semibold text-[#0071E3] hover:underline"
         >
           Open
         </a>
@@ -138,7 +138,7 @@ export function BankCreationFormView({
     <div className="space-y-5">
       <div className="panel p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs text-[#475569]">
-          <FileText size={15} className="text-[#1C48F2]" />
+          <FileText size={15} className="text-[#0071E3]" />
           <span>
             Configure customer KYC fields: PAN Card, Address + Pincode (auto-detects State, District, City), Aadhaar, Mobile Number, and PDF/Image Proofs.
           </span>
@@ -246,7 +246,7 @@ export function BankCreationFormView({
                     type="checkbox"
                     checked={Boolean(field.required)}
                     onChange={(e) => updateField(idx, { required: e.target.checked })}
-                    className="accent-[#1C48F2]"
+                    className="accent-[#0071E3]"
                   />
                   <span>Req</span>
                 </label>
@@ -267,7 +267,7 @@ export function BankCreationFormView({
         <div className="xl:col-span-5 panel p-5 space-y-4 xl:sticky xl:top-20 border-[#CBD5E1] bg-white">
           <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
             <div>
-              <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#1C48F2]">
+              <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#0071E3]">
                 Outputted Form Preview
               </p>
               <h3 className="text-sm font-bold text-[#111827] mt-0.5">
@@ -351,7 +351,7 @@ export function BankCreationFormView({
             <button
               type="button"
               onClick={() => setPreviewValues({})}
-              className="text-[#1C48F2] font-semibold hover:underline"
+              className="text-[#0071E3] font-semibold hover:underline"
             >
               Reset Preview
             </button>
@@ -710,7 +710,7 @@ export function BankAccountCreationView({
           </div>
           <div>
             <label className="block section-label mb-1">
-              Pincode * {lookingUpPin && <span className="text-[10px] text-[#1C48F2]">(Detecting...)</span>}
+              Pincode * {lookingUpPin && <span className="text-[10px] text-[#0071E3]">(Detecting...)</span>}
             </label>
             <input
               type="text"
@@ -1108,7 +1108,7 @@ export function BankVirtualCardPublishView({
       <div className="xl:col-span-5 panel p-5 space-y-5">
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            <CreditCard size={16} className="text-[#1C48F2]" />
+            <CreditCard size={16} className="text-[#0071E3]" />
             <h2 className="text-sm font-bold text-[#111827]">
               Approved Accounts Ready for Virtual ATM Card ({pendingAccounts.length})
             </h2>
@@ -1250,9 +1250,9 @@ export function BankVirtualCardPublishView({
                       className="px-3.5 py-2 rounded-xl border border-[#E2E8F0] hover:border-[#0B1221] bg-white text-xs font-semibold text-[#111827] inline-flex items-center gap-1.5 transition-colors"
                     >
                       {showSecrets ? (
-                        <EyeOff size={14} className="text-[#1C48F2]" />
+                        <EyeOff size={14} className="text-[#0071E3]" />
                       ) : (
-                        <Eye size={14} className="text-[#1C48F2]" />
+                        <Eye size={14} className="text-[#0071E3]" />
                       )}
                       <span>{showSecrets ? 'Hide PAN & CVV' : 'Reveal PAN & CVV'}</span>
                     </button>
@@ -1424,7 +1424,7 @@ export function BankVirtualCardPublishView({
                       <span
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
                           isSelected
-                            ? 'bg-[#1C48F2] text-white border-[#1C48F2]'
+                            ? 'bg-[#0071E3] text-white border-[#0071E3]'
                             : 'bg-white text-[#334155] border-[#E2E8F0]'
                         }`}
                       >
@@ -1517,7 +1517,7 @@ export function BankPassbookLedgerView({ bank }) {
       {/* Search Form */}
       <form onSubmit={handleLookup} className="panel p-5 space-y-4">
         <div className="flex items-center gap-2">
-          <BookOpen size={17} className="text-[#1C48F2]" />
+          <BookOpen size={17} className="text-[#0071E3]" />
           <h2 className="text-sm font-bold text-[#111827]">
             Customer Passbook Ledger Lookup
           </h2>

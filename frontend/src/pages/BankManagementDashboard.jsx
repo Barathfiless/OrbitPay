@@ -427,7 +427,7 @@ export default function BankManagementDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC]">
+      <div className="min-h-screen bg-[#f5f5f7]">
         <PortalHeader onRefresh={() => loadBankAndRequests(true)} refreshing={refreshing} />
         <BankingLoader
           title="Institution Workspace"
@@ -442,7 +442,7 @@ export default function BankManagementDashboard() {
   const pendingCount = requests.filter((r) => r.status === 'PENDING').length
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+    <div className="min-h-screen bg-[#f5f5f7] flex flex-col">
       <PortalHeader
         onToggleSidebar={() => setMobileMenuOpen((v) => !v)}
         onRefresh={() => loadBankAndRequests(true)}
@@ -524,18 +524,18 @@ export default function BankManagementDashboard() {
           {mobileMenuOpen && (
             <div
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 z-30 bg-[#02070B]/60 lg:hidden"
+              className="fixed inset-0 z-30 bg-black/30 lg:hidden"
             />
           )}
 
           {/* Left Sidebar (Clean — no Institution box, no Refresh button) */}
           <aside
-            className={`fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] w-64 bg-[#02070B] text-white border-r border-white/10 flex flex-col transition-transform duration-200 flex-shrink-0 ${
+            className={`fixed lg:sticky top-12 left-0 z-30 h-[calc(100vh-3rem)] w-64 bg-[#f5f5f7] text-[#1d1d1f] border-r border-black/[0.08] flex flex-col transition-transform duration-200 flex-shrink-0 ${
               mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
             }`}
           >
-            <div className="p-4 overflow-y-auto flex-1">
-              <nav className="space-y-1">
+            <div className="p-3 overflow-y-auto flex-1">
+              <nav className="space-y-0.5">
                 {SIDEBAR_ITEMS.map(({ id, label, icon: Icon }) => {
                   const isActive = activeNav === id
                   return (
@@ -546,23 +546,23 @@ export default function BankManagementDashboard() {
                         setActiveNav(id)
                         setMobileMenuOpen(false)
                       }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] transition-colors ${
                         isActive
-                          ? 'bg-[#1C48F2] text-white'
-                          : 'text-white/75 hover:text-white hover:bg-white/[0.06]'
+                          ? 'bg-[#0071e3] text-white'
+                          : 'text-[#1d1d1f] hover:bg-black/[0.05]'
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
-                        <Icon size={17} className={`flex-shrink-0 ${isActive ? 'text-white' : 'text-[#2DD4BF]'}`} />
+                        <Icon size={17} strokeWidth={1.75} className="flex-shrink-0" />
                         <span className="truncate">{label}</span>
                       </span>
                       {id === 'request-approval' && pendingCount > 0 && (
-                        <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-[#0FA89A] text-[#031F1C]">
+                        <span className={`text-[11px] px-2 py-0.5 rounded-full ${isActive ? 'bg-white/20 text-white' : 'bg-[#0071e3] text-white'}`}>
                           {pendingCount}
                         </span>
                       )}
                       {id === 'mail' && mailUnreadCount > 0 && (
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#1C48F2] text-white border border-white/25">
+                        <span className={`text-[11px] px-2 py-0.5 rounded-full ${isActive ? 'bg-white/20 text-white' : 'bg-[#0071e3] text-white'}`}>
                           {mailUnreadCount}
                         </span>
                       )}
@@ -597,7 +597,7 @@ export default function BankManagementDashboard() {
                     { label: 'Total Applications', value: analytics.total, color: 'text-[#111827]' },
                     { label: 'Pending Approval', value: analytics.pending, color: 'text-[#D97706]' },
                     { label: 'Created Accounts', value: analytics.approved, color: 'text-[#059669]' },
-                    { label: 'Published Virtual Cards', value: virtualCards.length, color: 'text-[#1C48F2]' },
+                    { label: 'Published Virtual Cards', value: virtualCards.length, color: 'text-[#0071E3]' },
                   ].map((kpi) => (
                     <div key={kpi.label} className="panel p-5">
                       <p className="section-label">{kpi.label}</p>

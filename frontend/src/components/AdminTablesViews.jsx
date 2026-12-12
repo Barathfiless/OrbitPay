@@ -236,7 +236,7 @@ export function AdminApprovalsView({
                       key={b.id}
                       onClick={() => toggleApproval(b.id)}
                       className={`cursor-pointer transition-colors ${
-                        isChecked ? 'bg-[#FBF7EC]/70' : 'hover:bg-[#F8FAFC]'
+                        isChecked ? 'bg-[#0071e3]/[0.06]' : 'hover:bg-[#F8FAFC]'
                       }`}
                     >
                       <td className="py-3.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -282,7 +282,7 @@ export function AdminApprovalsView({
                             onClick={() =>
                               setPreviewImage({ title: `${b.bankName} — Location Proof`, src: b.locationImageProof })
                             }
-                            className="w-11 h-9 mx-auto rounded-lg overflow-hidden border border-[#E2E8F0] block hover:ring-2 hover:ring-[#C59B42]"
+                            className="w-11 h-9 mx-auto rounded-lg overflow-hidden border border-[#E2E8F0] block hover:ring-2 hover:ring-[#0071e3]"
                             title="Inspect Proof"
                           >
                             <img src={b.locationImageProof} alt={b.bankName} className="w-full h-full object-cover" />
@@ -548,7 +548,7 @@ export function AdminRegisteredBanksView({
                       key={bank.id}
                       onClick={() => toggleRow(bank.id)}
                       className={`cursor-pointer transition-colors ${
-                        isChecked ? 'bg-[#FBF7EC]/70' : 'hover:bg-[#F8FAFC]'
+                        isChecked ? 'bg-[#0071e3]/[0.06]' : 'hover:bg-[#F8FAFC]'
                       }`}
                     >
                       <td className="py-3.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -876,7 +876,7 @@ export function AdminCustomersView({
                       key={c.userId}
                       onClick={() => toggleCust(c.userId)}
                       className={`cursor-pointer transition-colors ${
-                        isChecked ? 'bg-[#FBF7EC]/70' : 'hover:bg-[#F8FAFC]'
+                        isChecked ? 'bg-[#0071e3]/[0.06]' : 'hover:bg-[#F8FAFC]'
                       }`}
                     >
                       <td className="py-3.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -1169,7 +1169,7 @@ export function AdminFrozenView({
                       key={c.userId}
                       onClick={() => toggleFrozen(c.userId)}
                       className={`cursor-pointer transition-colors ${
-                        isChecked ? 'bg-[#FBF7EC]/70' : 'hover:bg-[#F8FAFC]'
+                        isChecked ? 'bg-[#0071e3]/[0.06]' : 'hover:bg-[#F8FAFC]'
                       }`}
                     >
                       <td className="py-3.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>

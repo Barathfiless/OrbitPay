@@ -1060,7 +1060,7 @@ export default function MailWorkspace({ onUnreadChange }) {
                                       className="inline-flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-xs"
                                     >
                                       <div className="flex items-center gap-2 min-w-0">
-                                        <FileText size={15} className="text-[#C59B42] flex-shrink-0" />
+                                        <FileText size={15} className="text-[#0071E3] flex-shrink-0" />
                                         <div className="min-w-0">
                                           <p className="font-semibold text-[#111827] truncate">
                                             {att.fileName}
@@ -1278,7 +1278,7 @@ export default function MailWorkspace({ onUnreadChange }) {
           <div className="w-full sm:w-[460px] bg-white h-full shadow-2xl border-l border-[#EAECEF] flex flex-col">
             <div className="px-5 py-4 border-b border-[#EAECEF] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#C59B42]" />
+                <span className="w-2 h-2 rounded-full bg-[#0071E3]" />
                 <h3 className="text-sm font-bold text-[#111827]">New Mail</h3>
               </div>
               <button
@@ -1446,7 +1446,7 @@ export default function MailWorkspace({ onUnreadChange }) {
                         key={idx}
                         className="inline-flex items-center gap-1.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-1 text-xs"
                       >
-                        <Paperclip size={12} className="text-[#C59B42]" />
+                        <Paperclip size={12} className="text-[#0071E3]" />
                         <span className="max-w-[160px] truncate font-medium">{att.fileName}</span>
                         <span className="text-[#64748B]">({formatBytes(att.sizeBytes)})</span>
                         <button

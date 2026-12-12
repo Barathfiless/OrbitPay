@@ -84,10 +84,10 @@ export default function DocumentUploadField({
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="w-full rounded-xl border border-dashed border-[#CBD5E1] hover:border-[#1C48F2] bg-[#F8FAFC] hover:bg-[#EFF6FF]/40 px-4 py-3.5 text-center transition-colors"
+          className="w-full rounded-xl border border-dashed border-[#CBD5E1] hover:border-[#0071E3] bg-[#F8FAFC] hover:bg-[#EFF6FF]/40 px-4 py-3.5 text-center transition-colors"
         >
           <div className="flex flex-col items-center gap-1">
-            <Upload size={18} className="text-[#1C48F2]" />
+            <Upload size={18} className="text-[#0071E3]" />
             <span className="text-xs font-semibold text-[#111827]">
               Click to upload PDF or Image
             </span>

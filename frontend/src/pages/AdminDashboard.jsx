@@ -72,9 +72,9 @@ const ADMIN_NAV = [
 const ADMIN_CARD = 'ios-liquid-card rounded-2xl'
 const BTN_BASE =
   'rounded-full ios-liquid-btn disabled:opacity-45 disabled:cursor-not-allowed text-white font-semibold transition-all inline-flex items-center justify-center gap-1.5'
-const SKY_BTN = `${BTN_BASE} bg-[#0B1221] hover:bg-[#1A253C]`
-const GREEN_BTN = `${BTN_BASE} bg-[#059669] hover:bg-[#047857]`
-const AMBER_BTN = `${BTN_BASE} bg-[#C59B42] hover:bg-[#B08632]`
+const SKY_BTN = `${BTN_BASE} bg-[#0071E3] hover:bg-[#0077ED]`
+const GREEN_BTN = `${BTN_BASE} bg-[#248A3D] hover:bg-[#1F7A36]`
+const AMBER_BTN = `${BTN_BASE} bg-[#1d1d1f] hover:bg-[#000000]`
 const RED_BTN = `${BTN_BASE} bg-[#DC2626] hover:bg-[#B91C1C]`
 const TEAL_BLUE_BTN = `${BTN_BASE} bg-[#334155] hover:bg-[#1E293B]`
 const INDIGO_BTN = `${BTN_BASE} bg-[#1E293B] hover:bg-[#0F172A]`
@@ -663,7 +663,7 @@ export default function AdminDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F5F7FB]">
+      <div className="min-h-screen bg-[#f5f5f7]">
         <PortalHeader
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((v) => !v)}
@@ -681,7 +681,7 @@ export default function AdminDashboard() {
   const currentNav = ADMIN_NAV.find((n) => n.id === activeNav) || ADMIN_NAV[0]
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] flex flex-col">
+    <div className="min-h-screen bg-[#f5f5f7] flex flex-col">
       <PortalHeader
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
@@ -700,14 +700,13 @@ export default function AdminDashboard() {
 
         {/* ADMIN iOS LIQUID GLASS OBSIDIAN SIDEBAR */}
         <aside
-          className={`fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] ios-liquid-dark text-white border-r border-white/10 flex flex-col justify-between transition-all duration-200 ${sidebarOpen
+          className={`fixed lg:sticky top-12 left-0 z-30 h-[calc(100vh-3rem)] bg-[#f5f5f7] text-[#1d1d1f] border-r border-black/[0.08] flex flex-col justify-between transition-all duration-200 ${sidebarOpen
             ? 'w-72 translate-x-0'
             : 'w-20 -translate-x-full lg:translate-x-0'
             }`}
         >
-          <div className={`p-3.5 space-y-3 overflow-y-auto ${sidebarOpen ? '' : 'px-2.5'}`}>
-            {/* 6 Index Options — iOS Liquid Glass Active Pill */}
-            <nav aria-label="Super Admin Sidebar" className="space-y-1.5">
+          <div className={`p-3 space-y-1 overflow-y-auto ${sidebarOpen ? '' : 'px-2'}`}>
+            <nav aria-label="Super Admin Sidebar" className="space-y-0.5">
               {ADMIN_NAV.map((item) => {
                 const Icon = item.icon
                 const isActive = activeNav === item.id
@@ -729,29 +728,27 @@ export default function AdminDashboard() {
                       if (window.innerWidth < 1024) setSidebarOpen(false)
                     }}
                     title={!sidebarOpen ? item.label : undefined}
-                    className={`group relative w-full flex items-center rounded-2xl text-left transition-all ${sidebarOpen ? 'gap-3 px-4 py-3' : 'justify-center py-3 px-2'
+                    className={`group relative w-full flex items-center rounded-lg text-left transition-colors ${sidebarOpen ? 'gap-3 px-3 py-2' : 'justify-center py-2.5 px-2'
                       } ${isActive
-                        ? 'ios-liquid-pill-active text-[#E5C16C]'
-                        : 'text-white/80 border border-transparent hover:bg-white/[0.06] hover:text-white'
+                        ? 'bg-[#0071e3] text-white'
+                        : 'text-[#1d1d1f] hover:bg-black/[0.05]'
                       }`}
                   >
                     <Icon
-                      size={19}
-                      className={`flex-shrink-0 transition-colors ${isActive
-                        ? 'text-[#E5C16C]'
-                        : 'text-white/75 group-hover:text-[#E5C16C]'
-                        }`}
+                      size={18}
+                      strokeWidth={1.75}
+                      className="flex-shrink-0"
                     />
                     {sidebarOpen && (
                       <div className="min-w-0 flex-1 flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium leading-snug">
+                        <span className="text-[13px] leading-snug">
                           {item.label}
                         </span>
                         {badge !== null && (
                           <span
-                            className={`text-[11px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${isActive
-                              ? 'bg-[#C59B42] text-[#0B1221]'
-                              : 'bg-white/15 text-[#E5C16C]'
+                            className={`text-[11px] px-2 py-0.5 rounded-full flex-shrink-0 ${isActive
+                              ? 'bg-white/20 text-white'
+                              : 'bg-[#0071e3] text-white'
                               }`}
                           >
                             {badge}
@@ -760,7 +757,7 @@ export default function AdminDashboard() {
                       </div>
                     )}
                     {!sidebarOpen && badge !== null && (
-                      <span className="absolute top-1.5 right-2 w-2.5 h-2.5 rounded-full bg-[#C59B42]" />
+                      <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[#0071e3]" />
                     )}
                   </button>
                 )
@@ -768,15 +765,14 @@ export default function AdminDashboard() {
             </nav>
           </div>
 
-          {/* Red Sign Out Button in Sidebar */}
-          <div className="p-4 border-t border-white/20">
+          <div className="p-3 border-t border-black/[0.08]">
             <button
               type="button"
               onClick={logout}
-              className={`${RED_BTN} w-full py-2.5 ${sidebarOpen ? 'px-4 text-sm' : 'px-0'}`}
+              className={`w-full py-2 rounded-lg text-[#ff3b30] hover:bg-black/[0.05] inline-flex items-center justify-center gap-2 text-[13px] ${sidebarOpen ? 'px-3' : 'px-0'}`}
               title="Sign Out"
             >
-              <LogOut size={15} className="text-white" />
+              <LogOut size={15} />
               {sidebarOpen && <span>Sign Out</span>}
             </button>
           </div>
@@ -806,7 +802,7 @@ export default function AdminDashboard() {
                       {pausedBanksCount} server paused
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#FBF7EC] text-[#B8860B] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
                     <Landmark size={20} />
                   </div>
                 </div>
@@ -821,7 +817,7 @@ export default function AdminDashboard() {
                       {approvedBanksCount} approved
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#FBF7EC] text-[#B8860B] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
                     <ShieldCheck size={20} />
                   </div>
                 </div>
@@ -836,7 +832,7 @@ export default function AdminDashboard() {
                       {totalTxnsCount} network transfers
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#FBF7EC] text-[#B8860B] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
                     <Users size={20} />
                   </div>
                 </div>
@@ -851,7 +847,7 @@ export default function AdminDashboard() {
                       Auto-freeze: {platformSettings.autoFreezeEnabled ? 'Active' : 'Off'}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#FBF7EC] text-[#B8860B] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
                     <Snowflake size={20} />
                   </div>
                 </div>
@@ -868,14 +864,14 @@ export default function AdminDashboard() {
                       className={`${ADMIN_CARD} p-5 text-left hover:shadow-md transition-shadow flex items-center justify-between gap-3`}
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-[#FBF7EC] text-[#B8860B] flex items-center justify-center flex-shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center flex-shrink-0">
                           <Icon size={20} />
                         </div>
                         <p className="text-base font-semibold text-[#111827] leading-snug">
                           {item.label}
                         </p>
                       </div>
-                      <ArrowRight size={17} className="text-[#B8860B] flex-shrink-0" />
+                      <ArrowRight size={17} className="text-[#86868b] flex-shrink-0" />
                     </button>
                   )
                 })}
@@ -976,7 +972,7 @@ export default function AdminDashboard() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className={`${ADMIN_CARD} p-6 space-y-5 lg:col-span-2`}>
                 <div className="flex items-center gap-3 pb-3 border-b border-[#F1F5F9]">
-                  <div className="w-10 h-10 rounded-xl bg-[#FBF7EC] text-[#B8860B] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
                     <Snowflake size={20} />
                   </div>
                   <div>
@@ -1071,7 +1067,7 @@ export default function AdminDashboard() {
 
               <div className={`${ADMIN_CARD} p-6 space-y-4`}>
                 <div className="flex items-center gap-3 pb-3 border-b border-[#F1F5F9]">
-                  <div className="w-10 h-10 rounded-xl bg-[#FBF7EC] text-[#B8860B] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
                     <UserCheck size={20} />
                   </div>
                   <div>
@@ -1103,7 +1099,7 @@ export default function AdminDashboard() {
 
               <div className={`${ADMIN_CARD} p-6 space-y-4`}>
                 <div className="flex items-center gap-3 pb-3 border-b border-[#F1F5F9]">
-                  <div className="w-10 h-10 rounded-xl bg-[#FBF7EC] text-[#B8860B] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
                     <Lock size={20} />
                   </div>
                   <div>

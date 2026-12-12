@@ -1,22 +1,17 @@
 export function OrbitLogo({ light = true }) {
-  const color = light ? '#FFFFFF' : '#111827'
+  const color = light ? '#f5f5f7' : '#1d1d1f'
   return (
-    <div className="flex items-center gap-2.5 flex-shrink-0">
+    <div className="flex items-center gap-2 flex-shrink-0">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <circle cx="9" cy="9" r="7.25" stroke={color} strokeWidth="1.4" />
+        <circle cx="9" cy="9" r="2.2" fill={color} />
+      </svg>
       <span
-        className="font-bold text-xl tracking-[-0.02em] uppercase"
+        className="text-[17px] font-semibold tracking-[-0.022em] leading-none"
         style={{ color }}
       >
-        ORBITPAY
+        OrbitPay
       </span>
-      {/* Intricate circular wireframe globe matching MSCI brand mark */}
-      <svg width="24" height="24" viewBox="0 0 28 28" fill="none">
-        <circle cx="14" cy="14" r="11" stroke={color} strokeWidth="1.2" strokeOpacity="0.9" />
-        <ellipse cx="14" cy="14" rx="5.5" ry="11" stroke={color} strokeWidth="1" strokeOpacity="0.7" />
-        <ellipse cx="14" cy="14" rx="11" ry="5.5" stroke={color} strokeWidth="1" strokeOpacity="0.7" />
-        <line x1="3" y1="14" x2="25" y2="14" stroke={color} strokeWidth="0.9" strokeOpacity="0.6" />
-        <line x1="14" y1="3" x2="14" y2="25" stroke={color} strokeWidth="0.9" strokeOpacity="0.6" />
-        <circle cx="14" cy="14" r="2.2" fill="#0FA89A" />
-      </svg>
     </div>
   )
 }
@@ -33,7 +28,7 @@ export default function MsciNetworkMesh() {
         <linearGradient id="msciTealLine" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#0FA89A" stopOpacity="0.05" />
           <stop offset="50%" stopColor="#14B8A6" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="#1C48F2" stopOpacity="0.15" />
+          <stop offset="100%" stopColor="#0071E3" stopOpacity="0.15" />
         </linearGradient>
       </defs>
 

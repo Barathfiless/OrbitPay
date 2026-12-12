@@ -92,7 +92,7 @@ export function VerifiedBankIcon({ size = 24, className = '' }) {
       className={className}
       aria-hidden="true"
     >
-      <path d="M18 5L5 12H31L18 5Z" fill="#1C48F2" />
+      <path d="M18 5L5 12H31L18 5Z" fill="#0071E3" />
       <rect x="7" y="13.5" width="3.5" height="12" rx="1" fill="#6F8DF7" />
       <rect x="13" y="13.5" width="3.5" height="12" rx="1" fill="#6F8DF7" />
       <rect x="19.5" y="13.5" width="3.5" height="12" rx="1" fill="#6F8DF7" />
@@ -115,8 +115,8 @@ export function StatementBookIcon({ size = 24, className = '' }) {
       className={className}
       aria-hidden="true"
     >
-      <rect x="6" y="4" width="24" height="28" rx="4" fill="#EFF6FF" stroke="#1C48F2" strokeWidth="1.5" />
-      <rect x="10" y="9" width="16" height="3" rx="1.5" fill="#1C48F2" />
+      <rect x="6" y="4" width="24" height="28" rx="4" fill="#EFF6FF" stroke="#0071E3" strokeWidth="1.5" />
+      <rect x="10" y="9" width="16" height="3" rx="1.5" fill="#0071E3" />
       <rect x="10" y="15" width="11" height="2.5" rx="1.25" fill="#6F8DF7" />
       <rect x="10" y="20" width="13" height="2.5" rx="1.25" fill="#6F8DF7" />
       <circle cx="25" cy="25" r="5" fill="#FACC15" stroke="#CA8A04" strokeWidth="1.1" />
