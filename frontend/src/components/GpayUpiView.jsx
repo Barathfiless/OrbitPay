@@ -482,21 +482,23 @@ export default function GpayUpiView({
     )
   }
 
-  // ─── 1ST-TIME UPI CREATOR / RE-LINK FLOW ──────────────────────────────────
+  // ─── 1ST-TIME UPI CREATOR / RE-LINK FLOW (APPLE.COM STYLE) ─────────────────
   if (!upiProfile || showSetup) {
     return (
       <div className="max-w-3xl mx-auto space-y-6">
-        <div className="panel p-6 sm:p-8 space-y-6">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E5E7EB] pb-5">
+        <div className="bg-white rounded-[24px] p-6 sm:p-8 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-black/[0.06] pb-5">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FF] text-[#1C48F2] px-3 py-1 text-xs font-semibold">
-                <Smartphone size={13} />
-                First-Time UPI Setup
+              <span className="inline-flex items-center gap-2 rounded-full bg-[#ECECEE] text-[#1D1D1F] pl-1.5 pr-3.5 py-1 text-xs font-semibold">
+                <span className="w-5 h-5 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                  <Smartphone size={11} strokeWidth={2.1} />
+                </span>
+                <span>First-Time UPI Setup</span>
               </span>
-              <h2 className="text-2xl font-bold text-[#111827] mt-2">
+              <h2 className="text-2xl font-bold tracking-tight text-[#1D1D1F] mt-3">
                 {upiProfile ? 'Switch Linked Bank & Regenerate UPI ID' : 'Create Your OrbitPay UPI ID'}
               </h2>
-              <p className="text-sm text-[#4B5563] mt-1">
+              <p className="text-sm text-[#6E6E73] mt-1">
                 Enter your registered phone number and choose your bank. OrbitPay checks that both your
                 phone number and an approved bank account are linked before activating UPI and generating your QR code.
               </p>
@@ -505,7 +507,7 @@ export default function GpayUpiView({
               <button
                 type="button"
                 onClick={() => setShowSetup(false)}
-                className="btn-secondary text-sm py-2 px-4"
+                className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold py-2 px-4 transition-colors"
               >
                 Back to UPI Home
               </button>
@@ -516,14 +518,14 @@ export default function GpayUpiView({
             {/* Step 1: Phone Number */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <label className="section-label">
+                <label className="text-xs font-semibold text-[#6E6E73]">
                   1. Mobile Number Linked with Bank
                 </label>
                 {onOpenSettings && (
                   <button
                     type="button"
                     onClick={onOpenSettings}
-                    className="text-xs font-semibold text-[#1C48F2] hover:underline"
+                    className="text-xs font-semibold text-[#0071E3] hover:underline"
                   >
                     Manage Mobile in Settings
                   </button>
@@ -531,18 +533,18 @@ export default function GpayUpiView({
               </div>
               <div className="relative">
                 <Smartphone
-                  size={18}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7280]"
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E6E73]"
                 />
                 <input
                   type="tel"
-                  className="input-field pl-10"
+                  className="input-field pl-10 bg-[#F5F5F7] border-transparent focus:bg-white rounded-xl"
                   placeholder="Enter the mobile number submitted in your bank KYC"
                   value={phoneInput}
                   onChange={(e) => setPhoneInput(e.target.value)}
                 />
               </div>
-              <p className="text-xs text-[#6B7280]">
+              <p className="text-xs text-[#6E6E73]">
                 Must match the phone number registered with your selected bank account.
               </p>
             </div>
@@ -550,18 +552,20 @@ export default function GpayUpiView({
             {/* Step 2: Select Existing Bank */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <label className="section-label">2. Select Existing Partner Bank</label>
-                <span className="text-xs text-[#6B7280]">
+                <label className="text-xs font-semibold text-[#6E6E73]">
+                  2. Select Existing Partner Bank
+                </label>
+                <span className="text-xs text-[#6E6E73]">
                   {upiBanks.length} bank{upiBanks.length === 1 ? '' : 's'} available
                 </span>
               </div>
 
               {upiBanks.length === 0 ? (
-                <div className="p-6 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] text-center space-y-2">
-                  <p className="text-sm font-medium text-[#111827]">
+                <div className="p-6 rounded-2xl bg-[#F5F5F7] text-center space-y-2">
+                  <p className="text-sm font-medium text-[#1D1D1F]">
                     No approved banks are currently listed on the network.
                   </p>
-                  <p className="text-xs text-[#6B7280]">
+                  <p className="text-xs text-[#6E6E73]">
                     Ask Bank Management to submit an institution and Super Admin to approve it.
                   </p>
                 </div>
@@ -574,52 +578,58 @@ export default function GpayUpiView({
                         key={bank.bankId}
                         type="button"
                         onClick={() => setSelectedBankId(bank.bankId)}
-                        className={`text-left p-4 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
+                        className={`text-left p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3 ${
                           isSelected
-                            ? 'border-[#1C48F2] bg-[#F4F7FF] ring-2 ring-[#1C48F2]/15'
-                            : 'border-[#E5E7EB] bg-white hover:border-[#9CA3AF]'
+                            ? 'border-[#0071E3] bg-[#F5F5F7] ring-2 ring-[#0071E3]/15'
+                            : 'border-black/[0.06] bg-white hover:bg-[#F5F5F7]/60'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div
-                              className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                              className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
                                 isSelected
-                                  ? 'bg-[#1C48F2] text-white'
-                                  : 'bg-[#F3F4F6] text-[#374151]'
+                                  ? 'bg-[#0071E3] text-white'
+                                  : 'bg-[#ECECEE] text-[#1D1D1F]'
                               }`}
                             >
-                              <Landmark size={18} />
+                              <span
+                                className={`w-7 h-7 rounded-full border-[1.5px] flex items-center justify-center ${
+                                  isSelected ? 'border-white/85' : 'border-[#1D1D1F]/75'
+                                }`}
+                              >
+                                <Landmark size={14} strokeWidth={2.1} />
+                              </span>
                             </div>
                             <div className="min-w-0">
-                              <p className="text-base font-semibold text-[#111827] truncate">
+                              <p className="text-base font-bold text-[#1D1D1F] truncate">
                                 {bank.bankName}
                               </p>
-                              <p className="text-xs text-[#6B7280] truncate">
+                              <p className="text-xs text-[#6E6E73] truncate">
                                 {bank.organizationEmail}
                               </p>
                             </div>
                           </div>
                           {isSelected && (
-                            <CheckCircle2 size={18} className="text-[#1C48F2] flex-shrink-0" />
+                            <CheckCircle2 size={18} className="text-[#0071E3] flex-shrink-0" />
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5E7EB]/80">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/[0.06]">
                           {bank.accountApproved ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] px-2.5 py-0.5 text-xs font-semibold">
-                              <CheckCircle2 size={12} />
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-xs font-semibold">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
                               Account {bank.accountNumber}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] px-2.5 py-0.5 text-xs font-semibold">
-                              <Clock size={12} />
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-xs font-semibold">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
                               No approved account
                             </span>
                           )}
 
                           {bank.accountApproved && (
-                            <span className="text-xs text-[#6B7280]">
+                            <span className="text-xs font-mono text-[#6E6E73]">
                               {bank.hasLinkedPhone
                                 ? `Phone: ${bank.linkedPhoneMasked}`
                                 : 'No phone linked'}
@@ -635,8 +645,8 @@ export default function GpayUpiView({
 
             {selectedBankId &&
               upiBanks.find((b) => b.bankId === selectedBankId && !b.accountApproved) && (
-                <div className="p-4 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-[#92400E]">
+                <div className="p-4 rounded-2xl bg-[#F5F5F7] flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-[#1D1D1F]">
                     You do not have an approved bank account at this bank yet. Verification will require
                     an approved account linked to your phone number.
                   </p>
@@ -644,7 +654,7 @@ export default function GpayUpiView({
                     <button
                       type="button"
                       onClick={onOpenBankDirectory}
-                      className="btn-secondary text-xs py-1.5 px-3"
+                      className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold py-1.5 px-3.5 transition-colors"
                     >
                       Apply in Home
                     </button>
@@ -653,21 +663,23 @@ export default function GpayUpiView({
               )}
 
             <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs text-[#6B7280]">
-                <ShieldCheck size={16} className="text-[#0FA89A]" />
-                <span>Verifies bank account & phone link before issuing UPI ID and QR code</span>
+              <div className="flex items-center gap-2 text-xs text-[#6E6E73]">
+                <ShieldCheck size={16} className="text-[#1D1D1F]" />
+                <span>Verifies bank account &amp; phone link before issuing UPI ID and QR code</span>
               </div>
               <button
                 type="submit"
                 disabled={activating || upiBanks.length === 0}
-                className="btn-primary py-3 px-6 text-sm font-semibold"
+                className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white py-2.5 pl-5 pr-2.5 text-xs font-semibold inline-flex items-center gap-2 shadow-sm transition-colors"
               >
                 {activating ? (
-                  <Spinner size={16} color="white" />
+                  <Spinner size={15} color="white" />
                 ) : (
                   <>
-                    <span>Verify & Activate UPI</span>
-                    <ArrowRight size={15} />
+                    <span>Verify &amp; Activate UPI</span>
+                    <span className="w-6 h-6 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
+                      <ArrowRight size={12} strokeWidth={2.2} />
+                    </span>
                   </>
                 )}
               </button>
@@ -700,7 +712,7 @@ export default function GpayUpiView({
 
             <div className="flex flex-wrap items-center gap-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6E6E73]">
+                <p className="text-xs font-semibold text-[#6E6E73]">
                   Your OrbitPay UPI ID
                 </p>
                 <div className="flex items-center gap-2.5 mt-1">
@@ -1383,19 +1395,31 @@ export default function GpayUpiView({
         </div>
       )}
 
-      {/* ─── TAB 3: MY QR & BANK LINK ───────────────────────────────────────── */}
+      {/* ─── TAB 3: MY QR & BANK LINK (APPLE.COM STYLE) ─────────────────────── */}
       {subTab === 'qr' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 panel p-6 flex flex-col items-center text-center space-y-4">
-            <p className="section-label">Scan to Pay Me</p>
-            <QrCodeSvg value={upiProfile.qrPayload} size={220} />
-            <div>
-              <p className="text-lg font-bold text-[#111827]">{profile?.displayName}</p>
-              <p className="text-sm font-semibold text-[#1C48F2] mt-0.5">{upiProfile.upiId}</p>
+          <div className="lg:col-span-5 bg-white rounded-[24px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex flex-col items-center text-center space-y-4">
+            <p className="text-xs font-semibold text-[#6E6E73]">
+              Scan to Pay Me
+            </p>
+            <div className="p-3 rounded-2xl bg-[#F5F5F7]">
+              <QrCodeSvg value={upiProfile.qrPayload} size={210} />
             </div>
-            <div className="flex flex-wrap justify-center gap-2">
-              <button type="button" onClick={handleCopyUpiId} className="btn-primary text-xs py-2 px-4">
-                <Copy size={14} />
+            <div>
+              <p className="text-lg font-bold text-[#1D1D1F]">{profile?.displayName}</p>
+              <p className="text-sm font-mono font-semibold text-[#0071E3] mt-0.5">
+                {upiProfile.upiId}
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleCopyUpiId}
+                className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
+              >
+                <span className="w-6 h-6 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
+                  <Copy size={11} strokeWidth={2.2} />
+                </span>
                 <span>Copy UPI ID</span>
               </button>
               <button
@@ -1404,47 +1428,62 @@ export default function GpayUpiView({
                   await navigator.clipboard.writeText(upiProfile.qrPayload)
                   toast.success('UPI QR payload copied')
                 }}
-                className="btn-secondary text-xs py-2 px-4"
+                className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
               >
-                Copy QR String
+                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                  <Copy size={11} strokeWidth={2.2} />
+                </span>
+                <span>Copy QR String</span>
               </button>
             </div>
           </div>
 
-          <div className="lg:col-span-7 panel p-6 space-y-5">
-            <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-4">
+          <div className="lg:col-span-7 bg-white rounded-[24px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-5">
+            <div className="flex items-center justify-between border-b border-black/[0.06] pb-4">
               <div>
-                <h3 className="text-lg font-bold text-[#111827]">Linked Bank & Mobile Details</h3>
-                <p className="text-sm text-[#6B7280]">
+                <h3 className="text-lg font-bold tracking-tight text-[#1D1D1F]">
+                  Linked Bank &amp; Mobile Details
+                </h3>
+                <p className="text-sm text-[#6E6E73] mt-0.5">
                   Your UPI ID settles directly to your verified bank wallet account.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] px-3 py-1 text-xs font-semibold">
-                <CheckCircle2 size={13} />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-xs font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
                 Verified Link
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                <p className="section-label">Linked Bank</p>
-                <p className="text-base font-bold text-[#111827] mt-1">{upiProfile.bankName}</p>
+              <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                <p className="text-xs font-semibold text-[#6E6E73]">
+                  Linked Bank
+                </p>
+                <p className="text-base font-bold text-[#1D1D1F] mt-1">{upiProfile.bankName}</p>
               </div>
-              <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                <p className="section-label">Account Number</p>
-                <p className="text-base font-bold text-[#1C48F2] mt-1">
+              <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                <p className="text-xs font-semibold text-[#6E6E73]">
+                  Account Number
+                </p>
+                <p className="text-base font-mono font-bold text-[#0071E3] mt-1">
                   {upiProfile.accountNumber}
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                <p className="section-label">Linked Phone Number</p>
-                <p className="text-base font-semibold text-[#111827] mt-1">
+              <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                <p className="text-xs font-semibold text-[#6E6E73]">
+                  Linked Phone Number
+                </p>
+                <p className="text-base font-mono font-semibold text-[#1D1D1F] mt-1">
                   {upiProfile.phoneNumber}
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                <p className="section-label">UPI Handle</p>
-                <p className="text-base font-semibold text-[#111827] mt-1">{upiProfile.upiId}</p>
+              <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                <p className="text-xs font-semibold text-[#6E6E73]">
+                  UPI Handle
+                </p>
+                <p className="text-base font-mono font-semibold text-[#1D1D1F] mt-1">
+                  {upiProfile.upiId}
+                </p>
               </div>
             </div>
 
@@ -1452,9 +1491,12 @@ export default function GpayUpiView({
               <button
                 type="button"
                 onClick={() => setShowSetup(true)}
-                className="btn-secondary text-sm py-2.5 px-5"
+                className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-2 pr-4 py-2 inline-flex items-center gap-2 transition-colors"
               >
-                Change Linked Bank or Phone
+                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                  <RefreshCw size={11} strokeWidth={2.2} />
+                </span>
+                <span>Change Linked Bank or Phone</span>
               </button>
             </div>
           </div>
@@ -1559,7 +1601,7 @@ export default function GpayUpiView({
                 </label>
 
                 <div className="space-y-2">
-                  <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73] block">
+                  <label className="text-xs font-semibold text-[#6E6E73] block">
                     Or Paste QR String / UPI ID
                   </label>
                   <div className="flex gap-2">
@@ -1584,7 +1626,7 @@ export default function GpayUpiView({
             ) : (
               <form onSubmit={handleQuickSubmit} className="p-6 space-y-4">
                 <div>
-                  <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73] block mb-1.5">
+                  <label className="text-xs font-semibold text-[#6E6E73] block mb-1.5">
                     Recipient UPI ID, Phone, or Email
                   </label>
                   <div className="flex gap-2">
@@ -1617,7 +1659,7 @@ export default function GpayUpiView({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73] block mb-1.5">
+                  <label className="text-xs font-semibold text-[#6E6E73] block mb-1.5">
                     Amount (INR ₹)
                   </label>
                   <input
@@ -1633,7 +1675,7 @@ export default function GpayUpiView({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73] block mb-1.5">
+                  <label className="text-xs font-semibold text-[#6E6E73] block mb-1.5">
                     Note
                   </label>
                   <input
@@ -1647,7 +1689,7 @@ export default function GpayUpiView({
 
                 {quickModal === 'pay' && (
                   <div>
-                    <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73] block mb-1.5">
+                    <label className="text-xs font-semibold text-[#6E6E73] block mb-1.5">
                       Transaction PIN
                     </label>
                     <input

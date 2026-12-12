@@ -60,7 +60,9 @@ const SIDEBAR_ITEMS = [
 ]
 
 function StatusTag({ status }) {
-  const s = String(status || '').toUpperCase()
+  const raw = String(status || '').trim()
+  const s = raw.toUpperCase()
+  const label = raw ? raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase() : ''
   const dotColor =
     s === 'APPROVED' || s === 'COMPLETED' || s === 'ACTIVE'
       ? 'bg-[#10B981]'
@@ -69,9 +71,9 @@ function StatusTag({ status }) {
       : 'bg-[#F59E0B]'
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-[11px] font-semibold uppercase tracking-wide">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-xs font-semibold">
       <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
-      <span>{status}</span>
+      <span>{label}</span>
     </span>
   )
 }
@@ -528,7 +530,7 @@ export default function CustomerDashboard() {
             {/* Apple-Style Light Wallet Summary Tile */}
             <div className="p-4 rounded-2xl bg-[#F5F5F7] border border-black/[0.05] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#6E6E73]">
+                <p className="text-xs font-semibold text-[#6E6E73]">
                   Wallet Balance
                 </p>
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#059669]">
@@ -630,8 +632,8 @@ export default function CustomerDashboard() {
           {/* Apple-Style Page Header */}
           {activeNav === 'home' ? (
             <div className="space-y-1">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6E6E73]">
-                ORBITPAY PRIVATE{primaryAccount ? ` • ${primaryAccount.bankName}` : ''}
+              <p className="text-xs font-semibold text-[#6E6E73]">
+                OrbitPay Private{primaryAccount ? ` • ${primaryAccount.bankName}` : ''}
               </p>
               <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
                 {greetingPrefix}, {profile?.displayName || 'Customer'}.
@@ -653,8 +655,8 @@ export default function CustomerDashboard() {
           ) : activeNav !== 'upi' ? (
             <div className="flex flex-wrap items-center justify-between gap-4 pb-2">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6E6E73]">
-                  {activeNav === 'statements' ? 'DOUBLE-ENTRY LEDGER' : 'ORBITPAY CUSTOMER'}
+                <p className="text-xs font-semibold text-[#6E6E73]">
+                  {activeNav === 'statements' ? 'Double-Entry Ledger' : 'OrbitPay Customer'}
                 </p>
                 <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#1D1D1F] mt-0.5">
                   {currentNavMeta.label}
@@ -833,7 +835,7 @@ export default function CustomerDashboard() {
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="bg-white rounded-[20px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div>
-                    <p className="section-label">Available Balance</p>
+                    <p className="text-xs font-semibold text-[#6E6E73]">Available Balance</p>
                     <p className="text-2xl sm:text-3xl font-bold text-[#1D1D1F] mt-2 tabular-nums">
                       {wallet?.formattedBalance || '₹0.00'}
                     </p>
@@ -847,7 +849,7 @@ export default function CustomerDashboard() {
 
                 <div className="bg-white rounded-[20px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div>
-                    <p className="section-label">Verified Bank Accounts</p>
+                    <p className="text-xs font-semibold text-[#6E6E73]">Verified Bank Accounts</p>
                     <p className="text-2xl sm:text-3xl font-bold text-[#059669] mt-2 tabular-nums">
                       {approvedAccounts.length}
                     </p>
@@ -861,7 +863,7 @@ export default function CustomerDashboard() {
 
                 <div className="bg-white rounded-[20px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div>
-                    <p className="section-label">Pending Applications</p>
+                    <p className="text-xs font-semibold text-[#6E6E73]">Pending Applications</p>
                     <p className="text-2xl sm:text-3xl font-bold text-[#D97706] mt-2 tabular-nums">
                       {pendingRequests.length}
                     </p>
@@ -875,7 +877,7 @@ export default function CustomerDashboard() {
 
                 <div className="bg-white rounded-[20px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="section-label">UPI Status</p>
+                    <p className="text-xs font-semibold text-[#6E6E73]">UPI Status</p>
                     <p className="text-sm sm:text-base font-bold text-[#0071E3] mt-2 break-all leading-snug">
                       {upiProfile ? upiProfile.upiId : 'Not Created'}
                     </p>
@@ -987,7 +989,7 @@ export default function CustomerDashboard() {
               {/* My Bank Accounts & Applications Table */}
               <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
                 <div className="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6E6E73]">
+                  <p className="text-xs font-semibold text-[#6E6E73]">
                     My Bank Accounts &amp; Applications
                   </p>
                   <span className="text-xs font-medium text-[#6E6E73]">
@@ -1001,7 +1003,7 @@ export default function CustomerDashboard() {
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="bg-[#F5F5F7]/70 border-b border-black/[0.06] text-[11px] uppercase tracking-wider text-[#6E6E73]">
+                      <thead className="bg-[#F5F5F7]/70 border-b border-black/[0.06] text-xs text-[#6E6E73]">
                         <tr>
                           <th className="py-3.5 px-6 font-semibold">Institution</th>
                           <th className="py-3.5 px-6 font-semibold">Account Number</th>
@@ -1050,7 +1052,7 @@ export default function CustomerDashboard() {
               {/* Approved Partner Banks Directory */}
               <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
                 <div className="px-6 py-4 border-b border-black/[0.06]">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6E6E73]">
+                  <p className="text-xs font-semibold text-[#6E6E73]">
                     Approved Partner Banks Directory
                   </p>
                 </div>
@@ -1235,7 +1237,7 @@ export default function CustomerDashboard() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
                       Account Holder
                     </p>
                     <p className="text-base font-bold text-[#1D1D1F] mt-1">
@@ -1243,7 +1245,7 @@ export default function CustomerDashboard() {
                     </p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
                       Registered Email
                     </p>
                     <p className="text-base font-medium text-[#1D1D1F] mt-1">
@@ -1251,7 +1253,7 @@ export default function CustomerDashboard() {
                     </p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
                       Linked Mobile Number
                     </p>
                     <p className="text-base font-semibold text-[#1D1D1F] mt-1">
@@ -1259,23 +1261,23 @@ export default function CustomerDashboard() {
                     </p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
                       OrbitPay Payment ID
                     </p>
-                    <p className="text-base font-mono font-semibold text-[#0071E3] mt-1">
+                    <p className="text-base font-medium text-[#0071E3] mt-1">
                       {profile?.paymentId}
                     </p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
                       Active UPI ID
                     </p>
-                    <p className="text-base font-mono font-semibold text-[#1D1D1F] mt-1">
+                    <p className="text-base font-medium text-[#1D1D1F] mt-1">
                       {upiProfile?.upiId || 'Not created yet'}
                     </p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
                       Available Wallet Balance
                     </p>
                     <p className="text-xl font-bold text-[#1D1D1F] mt-1 tabular-nums">
@@ -1283,7 +1285,7 @@ export default function CustomerDashboard() {
                     </p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
                       Per-Transaction Limit
                     </p>
                     <p className="text-base font-semibold text-[#1D1D1F] mt-1 tabular-nums">
@@ -1291,7 +1293,7 @@ export default function CustomerDashboard() {
                     </p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
                       Daily Settlement Limit
                     </p>
                     <p className="text-base font-semibold text-[#1D1D1F] mt-1 tabular-nums">
@@ -1299,7 +1301,7 @@ export default function CustomerDashboard() {
                     </p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
                       Transaction PIN Status
                     </p>
                     <p className="text-base font-semibold text-[#1D1D1F] mt-1">
@@ -1312,7 +1314,7 @@ export default function CustomerDashboard() {
               {/* Linked Bank Accounts & Submitted KYC Details */}
               <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
                 <div className="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6E6E73]">
+                  <p className="text-xs font-semibold text-[#6E6E73]">
                     Bank Accounts &amp; Submitted KYC Records
                   </p>
                   <span className="text-xs font-medium text-[#6E6E73]">
@@ -1402,178 +1404,230 @@ export default function CustomerDashboard() {
             </div>
           )}
 
-          {/* ─── 5. SETTINGS ──────────────────────────────────────────────────── */}
+          {/* ─── 5. SETTINGS (APPLE GROUPED LIST, NORMAL TEXT STYLE) ─────────── */}
           {activeNav === 'settings' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Profile & Phone Number Linking */}
-              <div className="panel p-6 space-y-5">
-                <div className="flex items-center gap-3 border-b border-[#E5E7EB] pb-4">
-                  <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] text-[#1C48F2] flex items-center justify-center">
-                    <UserCheck size={20} />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-[#111827]">
-                      Profile & Mobile Link
-                    </h2>
-                    <p className="text-sm text-[#6B7280]">
-                      Update your full name and mobile number used for bank & UPI verification.
-                    </p>
-                  </div>
+            <div className="space-y-7 max-w-4xl">
+              {/* Group 1: OrbitPay Digital Account Summary */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <p className="text-xs font-semibold text-[#6E6E73]">
+                    OrbitPay Digital Account Summary
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('account_details')}
+                    className="text-xs font-semibold text-[#0071E3] hover:underline"
+                  >
+                    View Account Details
+                  </button>
                 </div>
 
-                <form onSubmit={handleSaveProfile} className="space-y-4">
-                  <div>
-                    <label className="section-label block mb-1.5">Full Name</label>
-                    <input
-                      type="text"
-                      className="input-field"
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      required
-                    />
+                <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden">
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Account Holder</span>
+                    <span className="font-semibold text-[#1D1D1F]">{profile?.displayName || '—'}</span>
                   </div>
-                  <div>
-                    <label className="section-label block mb-1.5">Email Address</label>
-                    <input
-                      type="email"
-                      className="input-field bg-[#F9FAFB] text-[#6B7280]"
-                      value={profile?.email || ''}
-                      disabled
-                    />
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Registered Email</span>
+                    <span className="font-medium text-[#1D1D1F]">{profile?.email || '—'}</span>
                   </div>
-                  <div>
-                    <label className="section-label block mb-1.5">
-                      Registered Mobile Number (for UPI)
-                    </label>
-                    <input
-                      type="tel"
-                      className="input-field"
-                      placeholder="Enter 10-digit mobile number"
-                      value={editPhone}
-                      onChange={(e) => setEditPhone(e.target.value)}
-                    />
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Linked Mobile Number</span>
+                    <span className="font-medium text-[#1D1D1F]">
+                      {profile?.phoneNumber || upiProfile?.phoneNumber || 'Not linked yet'}
+                    </span>
                   </div>
-                  <button
-                    type="submit"
-                    disabled={savingProfile}
-                    className="btn-primary w-full py-2.5 text-sm font-semibold"
-                  >
-                    {savingProfile ? <Spinner size={16} color="white" /> : 'Save Profile & Mobile'}
-                  </button>
-                </form>
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">OrbitPay Payment ID</span>
+                    <span className="font-medium text-[#0071E3]">{profile?.paymentId || '—'}</span>
+                  </div>
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Active UPI ID</span>
+                    <span className="font-medium text-[#059669]">
+                      {upiProfile?.upiId || 'Not created yet'}
+                    </span>
+                  </div>
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Available Wallet Balance</span>
+                    <span className="font-semibold text-[#1D1D1F] tabular-nums">
+                      {wallet?.formattedBalance || '₹0.00'}
+                    </span>
+                  </div>
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Per-Transaction Limit</span>
+                    <span className="font-semibold text-[#1D1D1F] tabular-nums">
+                      ₹{((wallet?.perTxnLimitMinor || 0) / 100).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Daily Settlement Limit</span>
+                    <span className="font-semibold text-[#1D1D1F] tabular-nums">
+                      ₹{((wallet?.dailyLimitMinor || 0) / 100).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              {/* Transaction / UPI PIN */}
-              <div className="panel p-6 space-y-5">
-                <div className="flex items-center gap-3 border-b border-[#E5E7EB] pb-4">
-                  <div className="w-10 h-10 rounded-xl bg-[#F0FDFA] text-[#0F766E] flex items-center justify-center">
-                    <Key size={20} />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-[#111827]">
-                      Transaction & UPI PIN
-                    </h2>
-                    <p className="text-sm text-[#6B7280]">
-                      {profile?.pinSet
-                        ? 'Your 4-6 digit PIN is active. Verify your current PIN to change it.'
-                        : 'Set a 4-6 digit PIN to authorize UPI payments & transfers.'}
-                    </p>
-                  </div>
+              {/* Group 2: Sign-In & Authorization */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <p className="text-xs font-semibold text-[#6E6E73]">
+                    Sign-in &amp; Authorization
+                  </p>
+                  <span className="text-xs text-[#6E6E73]">
+                    {profile?.pinSet ? 'UPI PIN Active' : 'UPI PIN Not Set'}
+                  </span>
                 </div>
 
-                <form onSubmit={handleSavePin} className="space-y-4">
-                  {profile?.pinSet && (
+                <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden">
+                  {/* Full Name */}
+                  <form
+                    onSubmit={handleSaveProfile}
+                    className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
+                  >
                     <div>
-                      <label className="section-label block mb-1.5">Current PIN</label>
+                      <p className="text-sm font-semibold text-[#1D1D1F]">Full Name</p>
+                      <p className="text-xs text-[#6E6E73] mt-0.5">
+                        Display name shown on your OrbitPay account and receipts.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="text"
+                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-52"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="submit"
+                        disabled={savingProfile}
+                        className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold px-4 py-2 transition-colors"
+                      >
+                        {savingProfile ? <Spinner size={13} /> : 'Update'}
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Trusted Mobile Number */}
+                  <form
+                    onSubmit={handleSaveProfile}
+                    className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[#1D1D1F]">Trusted Mobile Number</p>
+                      <p className="text-xs text-[#6E6E73] mt-0.5">
+                        Verified for bank KYC &amp; UPI activation.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="tel"
+                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-52"
+                        placeholder="Enter 10-digit mobile number"
+                        value={editPhone}
+                        onChange={(e) => setEditPhone(e.target.value)}
+                      />
+                      <button
+                        type="submit"
+                        disabled={savingProfile}
+                        className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold px-5 py-2 transition-colors"
+                      >
+                        {savingProfile ? <Spinner size={13} color="white" /> : 'Update'}
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* 4-6 Digit UPI Transaction PIN */}
+                  <form
+                    onSubmit={handleSavePin}
+                    className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[#1D1D1F]">
+                        UPI Transaction PIN
+                      </p>
+                      <p className="text-xs text-[#6E6E73] mt-0.5">
+                        {profile?.pinSet
+                          ? 'Authorizes instant transfers. Verify current PIN to change.'
+                          : 'Set a 4-6 digit PIN to authorize UPI payments & transfers.'}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {profile?.pinSet && (
+                        <input
+                          type="password"
+                          maxLength={6}
+                          className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-32"
+                          placeholder="Current PIN"
+                          value={oldPin}
+                          onChange={(e) => setOldPin(e.target.value)}
+                          required
+                        />
+                      )}
                       <input
                         type="password"
                         maxLength={6}
-                        className="input-field"
-                        placeholder="Enter current PIN"
-                        value={oldPin}
-                        onChange={(e) => setOldPin(e.target.value)}
+                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-32"
+                        placeholder="New PIN"
+                        value={newPin}
+                        onChange={(e) => setNewPin(e.target.value)}
                         required
                       />
+                      <button
+                        type="submit"
+                        disabled={savingPin}
+                        className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold px-5 py-2 transition-colors"
+                      >
+                        {savingPin ? (
+                          <Spinner size={13} color="white" />
+                        ) : profile?.pinSet ? (
+                          'Change PIN'
+                        ) : (
+                          'Set PIN'
+                        )}
+                      </button>
                     </div>
-                  )}
-                  <div>
-                    <label className="section-label block mb-1.5">
-                      {profile?.pinSet ? 'New PIN (4-6 digits)' : 'Set PIN (4-6 digits)'}
-                    </label>
-                    <input
-                      type="password"
-                      maxLength={6}
-                      className="input-field"
-                      placeholder="••••"
-                      value={newPin}
-                      onChange={(e) => setNewPin(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={savingPin}
-                    className="btn-primary w-full py-2.5 text-sm font-semibold"
-                  >
-                    {savingPin ? (
-                      <Spinner size={16} color="white" />
-                    ) : profile?.pinSet ? (
-                      'Update Transaction PIN'
-                    ) : (
-                      'Set Transaction PIN'
-                    )}
-                  </button>
-                </form>
-              </div>
+                  </form>
 
-              {/* Change Login Password */}
-              <div className="panel p-6 space-y-5 lg:col-span-2">
-                <div className="flex items-center gap-3 border-b border-[#E5E7EB] pb-4">
-                  <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] text-[#B45309] flex items-center justify-center">
-                    <Lock size={20} />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-[#111827]">Security Password</h2>
-                    <p className="text-sm text-[#6B7280]">
-                      Update your OrbitPay customer portal login password.
-                    </p>
-                  </div>
+                  {/* Account Password */}
+                  <form
+                    onSubmit={handleChangePassword}
+                    className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[#1D1D1F]">Account Password</p>
+                      <p className="text-xs text-[#6E6E73] mt-0.5">
+                        Sign-in credential for {profile?.email || 'your account'}.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <input
+                        type="password"
+                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-36"
+                        placeholder="Current Password"
+                        value={oldPass}
+                        onChange={(e) => setOldPass(e.target.value)}
+                        required
+                      />
+                      <input
+                        type="password"
+                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-36"
+                        placeholder="New Password"
+                        value={newPass}
+                        onChange={(e) => setNewPass(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="submit"
+                        disabled={savingPass}
+                        className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold px-4 py-2 transition-colors"
+                      >
+                        {savingPass ? <Spinner size={13} /> : 'Update'}
+                      </button>
+                    </div>
+                  </form>
                 </div>
-
-                <form
-                  onSubmit={handleChangePassword}
-                  className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end"
-                >
-                  <div>
-                    <label className="section-label block mb-1.5">Current Password</label>
-                    <input
-                      type="password"
-                      className="input-field"
-                      placeholder="Current password"
-                      value={oldPass}
-                      onChange={(e) => setOldPass(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="section-label block mb-1.5">New Password</label>
-                    <input
-                      type="password"
-                      className="input-field"
-                      placeholder="Minimum 6 characters"
-                      value={newPass}
-                      onChange={(e) => setNewPass(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={savingPass}
-                    className="btn-secondary py-2.5 px-5 text-sm font-semibold"
-                  >
-                    {savingPass ? <Spinner size={15} /> : 'Change Password'}
-                  </button>
-                </form>
               </div>
             </div>
           )}
