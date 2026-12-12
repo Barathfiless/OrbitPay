@@ -1,6 +1,7 @@
 package com.genpay.notification;
 
 import com.genpay.common.exception.ResourceNotFoundException;
+import com.genpay.realtime.RealtimeMessagingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -14,16 +15,20 @@ public class NotificationService {
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
     private final NotificationRepository repository;
+    private final RealtimeMessagingService realtimeMessagingService;
 
-    public NotificationService(NotificationRepository repository) {
+    public NotificationService(NotificationRepository repository,
+                               RealtimeMessagingService realtimeMessagingService) {
         this.repository = repository;
+        this.realtimeMessagingService = realtimeMessagingService;
     }
 
     @Transactional
     public void send(Long userId, NotificationType type, String message, String referenceId) {
         try {
             Notification notification = new Notification(userId, type, message, referenceId);
-            repository.save(notification);
+            notification = repository.save(notification);
+            realtimeMessagingService.publishToUser(userId, "notification", NotificationResponse.from(notification));
         } catch (Exception e) {
             log.error("Failed to persist notification for user={}", userId, e);
         }

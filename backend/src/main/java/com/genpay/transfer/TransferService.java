@@ -23,6 +23,7 @@ import com.genpay.ledger.LedgerTransactionType;
 import com.genpay.ledger.dto.LedgerEntryInstruction;
 import com.genpay.notification.NotificationService;
 import com.genpay.notification.NotificationType;
+import com.genpay.realtime.RealtimeMessagingService;
 import com.genpay.transfer.dto.CreateTransferRequest;
 import com.genpay.transfer.dto.TransferResponse;
 import com.genpay.upi.UpiProfile;
@@ -64,6 +65,7 @@ public class TransferService {
     private final BankAccountRequestRepository bankAccountRequestRepository;
     private final UpiProfileRepository upiProfileRepository;
     private final PlatformSettingRepository platformSettingRepository;
+    private final RealtimeMessagingService realtimeMessagingService;
 
     @Value("${genpay.security.pin-max-attempts:5}")
     private int pinMaxAttempts;
@@ -82,7 +84,8 @@ public class TransferService {
                            BankRepository bankRepository,
                            BankAccountRequestRepository bankAccountRequestRepository,
                            UpiProfileRepository upiProfileRepository,
-                           PlatformSettingRepository platformSettingRepository) {
+                           PlatformSettingRepository platformSettingRepository,
+                           RealtimeMessagingService realtimeMessagingService) {
         this.transferRepository = transferRepository;
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
@@ -95,6 +98,7 @@ public class TransferService {
         this.bankAccountRequestRepository = bankAccountRequestRepository;
         this.upiProfileRepository = upiProfileRepository;
         this.platformSettingRepository = platformSettingRepository;
+        this.realtimeMessagingService = realtimeMessagingService;
     }
 
     /**
@@ -265,13 +269,24 @@ public class TransferService {
 
         evaluateAutoFreeze(senderUser, senderAccount);
 
-        return TransferResponse.from(
+        TransferResponse response = TransferResponse.from(
                 transfer,
                 senderUser.getPaymentId(),
                 senderUser.getDisplayName(),
                 recipientUser.getPaymentId(),
                 recipientUser.getDisplayName()
         );
+
+        realtimeMessagingService.publishToUser(senderUserId, "transfer", java.util.Map.of(
+                "peerUserId", recipientUser.getId(),
+                "transfer", response
+        ));
+        realtimeMessagingService.publishToUser(recipientUser.getId(), "transfer", java.util.Map.of(
+                "peerUserId", senderUserId,
+                "transfer", response
+        ));
+
+        return response;
     }
 
     private void assertUserBankOperational(Long userId) {

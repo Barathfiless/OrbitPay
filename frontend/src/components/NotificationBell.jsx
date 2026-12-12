@@ -19,6 +19,7 @@ import {
   markAllNotificationsRead,
 } from '../api/notifications'
 import { useAuth } from '../store/authStore.jsx'
+import { subscribeUserRealtime } from '../utils/realtime'
 
 const TYPE_META = {
   TRANSFER_RECEIVED: {
@@ -133,17 +134,24 @@ export default function NotificationBell({ appleLight = false }) {
     window.addEventListener('orbitpay:notifications-updated', onUpdated)
     window.addEventListener('focus', onFocus)
 
+    const unsubscribeRealtime = subscribeUserRealtime({
+      onNotification: () => {
+        loadNotifications(false)
+      },
+    })
+
     const intervalId = setInterval(() => {
       if (open) {
         loadNotifications(false)
       } else {
         refreshUnread()
       }
-    }, 10000)
+    }, 20000)
 
     return () => {
       window.removeEventListener('orbitpay:notifications-updated', onUpdated)
       window.removeEventListener('focus', onFocus)
+      unsubscribeRealtime()
       clearInterval(intervalId)
     }
   }, [loadNotifications, refreshUnread, open])

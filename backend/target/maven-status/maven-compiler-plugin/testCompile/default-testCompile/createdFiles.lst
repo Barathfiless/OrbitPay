@@ -1,3 +1,4 @@
+com\genpay\orbit\OrbitPaymentChatbotTest.class
 com\genpay\admin\AdminVerificationTest.class
 com\genpay\concurrency\ConcurrencyAndDeadlockTest.class
 com\genpay\transfer\TransferStateMachineTest.class

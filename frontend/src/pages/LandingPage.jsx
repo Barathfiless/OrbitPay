@@ -9,6 +9,7 @@ function portalPath(role) {
 }
 
 const NAV = [
+  { label: 'Orbit Payments', to: '/orbit-payments' },
   { label: 'Accounts', href: '#accounts' },
   { label: 'Transfers', href: '#transfers' },
   { label: 'UPI', href: '#upi' },
@@ -221,6 +222,29 @@ function SecurityStage() {
   )
 }
 
+function OrbitPaymentsStage() {
+  return (
+    <div className="absolute inset-x-0 bottom-0 top-[235px] sm:top-[255px] flex items-start justify-center px-6">
+      <div className="w-full max-w-[460px] rounded-[28px] bg-[#1c1c1e] border border-white/10 p-6 text-left shadow-[0_32px_70px_rgba(0,0,0,0.4)]">
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <span className="text-[13px] font-medium text-white/80">Messages · Orbit Payments</span>
+          <span className="text-[11px] font-medium text-[#32d74b]">Offline SMS Ready</span>
+        </div>
+        <div className="mt-4 space-y-2.5 text-[14px]">
+          <div className="ml-auto max-w-[60%] rounded-2xl rounded-br-sm bg-[#0071e3] px-3.5 py-2 text-white">
+            Banking
+          </div>
+          <div className="mr-auto max-w-[88%] rounded-2xl rounded-bl-sm bg-[#2c2c2e] px-4 py-3 text-white/90 text-[13px] leading-relaxed">
+            <p className="font-semibold text-[#2997ff]">USERNAME: Demo Merchant</p>
+            <p className="text-white/70">PHONE NO.: 9876543210</p>
+            <p className="mt-1.5 text-white/85">1. Balance · 2. Send Money · 3. Mini-Statements · 4. PIN Change</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function LandingPage() {
   const { token, user } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -239,15 +263,25 @@ export default function LandingPage() {
           </Link>
 
           <nav aria-label="Primary" className="hidden md:flex flex-1 items-center justify-between">
-            {NAV.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="text-[12px] tracking-[-0.12px] text-white/80 hover:text-white"
-              >
-                {item.label}
-              </a>
-            ))}
+            {NAV.map((item) =>
+              item.to ? (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="text-[12px] tracking-[-0.12px] text-white/80 hover:text-white"
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="text-[12px] tracking-[-0.12px] text-white/80 hover:text-white"
+                >
+                  {item.label}
+                </a>
+              )
+            )}
             <Link to={enterTo} className="text-[12px] tracking-[-0.12px] text-white/80 hover:text-white">
               {enterLabel}
             </Link>
@@ -281,16 +315,27 @@ export default function LandingPage() {
       {menuOpen && (
         <div className="md:hidden fixed inset-x-0 top-11 bottom-0 z-40 bg-black text-white px-8 pt-4 overflow-y-auto">
           <nav aria-label="Mobile" className="flex flex-col">
-            {NAV.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                onClick={closeMenu}
-                className="py-3.5 text-[21px] font-semibold tracking-[-0.02em] border-b border-white/10"
-              >
-                {item.label}
-              </a>
-            ))}
+            {NAV.map((item) =>
+              item.to ? (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={closeMenu}
+                  className="py-3.5 text-[21px] font-semibold tracking-[-0.02em] border-b border-white/10"
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={closeMenu}
+                  className="py-3.5 text-[21px] font-semibold tracking-[-0.02em] border-b border-white/10"
+                >
+                  {item.label}
+                </a>
+              )
+            )}
             <Link to={enterTo} onClick={closeMenu} className="py-3.5 text-[21px] font-semibold tracking-[-0.02em]">
               {enterLabel}
             </Link>
@@ -309,11 +354,33 @@ export default function LandingPage() {
             <>
               <Cta to={enterTo}>{signedIn ? 'Open OrbitPay' : 'Sign in'}</Cta>
               {!signedIn && <Cta to="/login?mode=register">Create account</Cta>}
+              <Cta to="/orbit-payments">Orbit Payments</Cta>
             </>
           }
           footnote="Accounts are opened with approved banks on the OrbitPay network."
         >
           <OrbitCard />
+        </Hero>
+
+        <Hero
+          id="orbit-payments"
+          theme="dark"
+          title="Orbit Payments"
+          subtitle="Offline payments through messages."
+          height="h-[580px] sm:h-[640px] lg:h-[680px]"
+          links={
+            <>
+              <Cta to="/orbit-payments" dark>
+                Open Orbit Payments
+              </Cta>
+              <Cta to="/orbit-payments?action=click-me" dark>
+                Click me
+              </Cta>
+            </>
+          }
+          footnote="Send 'Banking' via your default messaging app to check balances, send money, view mini-statements, or change PIN."
+        >
+          <OrbitPaymentsStage />
         </Hero>
 
         <Hero
@@ -439,6 +506,7 @@ export default function LandingPage() {
             <FooterCol
               title="Explore"
               links={[
+                ['Orbit Payments', '/orbit-payments'],
                 ['Accounts', '#accounts'],
                 ['Transfers', '#transfers'],
                 ['UPI', '#upi'],

@@ -41,6 +41,7 @@ import {
   declineMoneyRequest,
 } from '../api/customer'
 import { notifyPortalNotificationsUpdated } from '../api/notifications'
+import { subscribeUserRealtime } from '../utils/realtime'
 
 function generateUUID() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -218,14 +219,51 @@ export default function GpayUpiView({
     }
   }, [threadItems.length])
 
-  // Periodic refresh for GPay live chats when viewing Chats tab
+  // Real-time SSE updates + gentle fallback refresh for GPay live chats
   useEffect(() => {
-    if (!upiProfile || showSetup || subTab !== 'chats' || !activePeer?.userId) return
+    if (!upiProfile || showSetup || subTab !== 'chats') return
+
+    const unsubscribe = subscribeUserRealtime({
+      onUpiChat: (evt) => {
+        if (evt?.peerUserId === activePeer?.userId && evt?.item) {
+          setThreadItems((prev) =>
+            prev.some((x) => x.itemId === evt.item.itemId) ? prev : [...prev, evt.item]
+          )
+        }
+        getUpiContacts()
+          .then((list) => Array.isArray(list) && setContacts(list))
+          .catch(() => {})
+      },
+      onTransfer: (evt) => {
+        if (activePeer?.userId && evt?.peerUserId === activePeer.userId) {
+          loadThread(activePeer.userId)
+        }
+        getUpiContacts()
+          .then((list) => Array.isArray(list) && setContacts(list))
+          .catch(() => {})
+        onDataChanged?.()
+      },
+      onMoneyRequest: (evt) => {
+        if (activePeer?.userId && evt?.peerUserId === activePeer.userId) {
+          loadThread(activePeer.userId)
+        }
+        getUpiContacts()
+          .then((list) => Array.isArray(list) && setContacts(list))
+          .catch(() => {})
+      },
+    })
+
     const timer = setInterval(() => {
-      loadThread(activePeer.userId)
-    }, 8000)
-    return () => clearInterval(timer)
-  }, [upiProfile, showSetup, subTab, activePeer?.userId, loadThread])
+      if (activePeer?.userId) {
+        loadThread(activePeer.userId)
+      }
+    }, 20000)
+
+    return () => {
+      unsubscribe()
+      clearInterval(timer)
+    }
+  }, [upiProfile, showSetup, subTab, activePeer?.userId, loadThread, onDataChanged])
 
   const handleCopyUpiId = async () => {
     if (!upiProfile?.upiId) return

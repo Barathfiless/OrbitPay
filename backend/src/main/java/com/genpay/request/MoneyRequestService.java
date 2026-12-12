@@ -8,6 +8,7 @@ import com.genpay.common.exception.ResourceNotFoundException;
 import com.genpay.common.exception.SelfTransferException;
 import com.genpay.notification.NotificationService;
 import com.genpay.notification.NotificationType;
+import com.genpay.realtime.RealtimeMessagingService;
 import com.genpay.request.dto.ApproveMoneyRequest;
 import com.genpay.request.dto.CreateMoneyRequest;
 import com.genpay.request.dto.MoneyRequestResponse;
@@ -33,17 +34,20 @@ public class MoneyRequestService {
     private final UserRepository userRepository;
     private final TransferService transferService;
     private final NotificationService notificationService;
+    private final RealtimeMessagingService realtimeMessagingService;
 
     public MoneyRequestService(MoneyRequestRepository moneyRequestRepository,
                                AccountRepository accountRepository,
                                UserRepository userRepository,
                                TransferService transferService,
-                               NotificationService notificationService) {
+                               NotificationService notificationService,
+                               RealtimeMessagingService realtimeMessagingService) {
         this.moneyRequestRepository = moneyRequestRepository;
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
         this.transferService = transferService;
         this.notificationService = notificationService;
+        this.realtimeMessagingService = realtimeMessagingService;
     }
 
     @Transactional
@@ -85,7 +89,16 @@ public class MoneyRequestService {
                 moneyRequest.getId().toString()
         );
 
-        return enrich(moneyRequest);
+        MoneyRequestResponse out = enrich(moneyRequest);
+        realtimeMessagingService.publishToUser(payer.getId(), "money-request", java.util.Map.of(
+                "peerUserId", requesterUserId,
+                "request", out
+        ));
+        realtimeMessagingService.publishToUser(requesterUserId, "money-request", java.util.Map.of(
+                "peerUserId", payer.getId(),
+                "request", out
+        ));
+        return out;
     }
 
     @Transactional(readOnly = true)
@@ -155,7 +168,16 @@ public class MoneyRequestService {
                 request.getId().toString()
         );
 
-        return enrich(request);
+        MoneyRequestResponse out = enrich(request);
+        realtimeMessagingService.publishToUser(requester.getId(), "money-request", java.util.Map.of(
+                "peerUserId", payerUserId,
+                "request", out
+        ));
+        realtimeMessagingService.publishToUser(payerUserId, "money-request", java.util.Map.of(
+                "peerUserId", requester.getId(),
+                "request", out
+        ));
+        return out;
     }
 
     @Transactional
@@ -183,7 +205,18 @@ public class MoneyRequestService {
             );
         }
 
-        return enrich(request);
+        MoneyRequestResponse out = enrich(request);
+        if (requesterAccount != null && requesterAccount.getUserId() != null) {
+            realtimeMessagingService.publishToUser(requesterAccount.getUserId(), "money-request", java.util.Map.of(
+                    "peerUserId", payerUserId,
+                    "request", out
+            ));
+        }
+        realtimeMessagingService.publishToUser(payerUserId, "money-request", java.util.Map.of(
+                "peerUserId", requesterAccount != null ? requesterAccount.getUserId() : 0L,
+                "request", out
+        ));
+        return out;
     }
 
     @Transactional

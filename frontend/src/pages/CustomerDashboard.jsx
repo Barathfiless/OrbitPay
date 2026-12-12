@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Home,
   Smartphone,
+  MessageSquare,
   FileText,
   Landmark,
   Settings,
@@ -976,6 +978,28 @@ export default function CustomerDashboard() {
                     </span>
                   </span>
                 </button>
+
+                <Link
+                  to="/orbit-payments"
+                  className="bg-[#1D1D1F] text-white rounded-[20px] p-5 h-full text-left shadow-[0_2px_16px_rgba(0,0,0,0.08)] hover:bg-black transition-all flex items-center justify-between gap-3 md:col-span-3"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center flex-shrink-0">
+                      <MessageSquare size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-base font-bold leading-snug">
+                        Orbit Payments (Offline SMS Banking)
+                      </p>
+                      <p className="text-sm text-white/70 mt-0.5 leading-snug">
+                        Message &quot;Banking&quot; to check balance, send money, view mini-statements, or change PIN without internet.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-[#0071E3] px-4 py-1.5 text-xs font-semibold flex-shrink-0">
+                    Open Orbit Payments
+                  </span>
+                </Link>
               </div>
 
               {/* My Bank Accounts & Applications Table */}

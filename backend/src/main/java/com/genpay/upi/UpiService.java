@@ -11,6 +11,7 @@ import com.genpay.common.exception.ResourceNotFoundException;
 import com.genpay.common.exception.SelfTransferException;
 import com.genpay.notification.NotificationService;
 import com.genpay.notification.NotificationType;
+import com.genpay.realtime.RealtimeMessagingService;
 import com.genpay.request.MoneyRequest;
 import com.genpay.request.MoneyRequestRepository;
 import com.genpay.request.MoneyRequestService;
@@ -52,6 +53,7 @@ public class UpiService {
     private final TransferService transferService;
     private final MoneyRequestService moneyRequestService;
     private final NotificationService notificationService;
+    private final RealtimeMessagingService realtimeMessagingService;
     private final ObjectMapper objectMapper;
 
     public UpiService(UpiProfileRepository upiProfileRepository,
@@ -65,6 +67,7 @@ public class UpiService {
                       TransferService transferService,
                       MoneyRequestService moneyRequestService,
                       NotificationService notificationService,
+                      RealtimeMessagingService realtimeMessagingService,
                       ObjectMapper objectMapper) {
         this.upiProfileRepository = upiProfileRepository;
         this.chatMessageRepository = chatMessageRepository;
@@ -77,6 +80,7 @@ public class UpiService {
         this.transferService = transferService;
         this.moneyRequestService = moneyRequestService;
         this.notificationService = notificationService;
+        this.realtimeMessagingService = realtimeMessagingService;
         this.objectMapper = objectMapper;
     }
 
@@ -426,7 +430,7 @@ public class UpiService {
                 msg.getId().toString()
         );
 
-        return new UpiChatItemResponse(
+        UpiChatItemResponse dtoForSender = new UpiChatItemResponse(
                 "MSG_" + msg.getId(),
                 "TEXT",
                 true,
@@ -440,6 +444,31 @@ public class UpiService {
                 null,
                 msg.getCreatedAt()
         );
+        UpiChatItemResponse dtoForRecipient = new UpiChatItemResponse(
+                "MSG_" + msg.getId(),
+                "TEXT",
+                false,
+                myUserId,
+                me.getDisplayName(),
+                msg.getTextContent(),
+                null,
+                null,
+                "SENT",
+                null,
+                null,
+                msg.getCreatedAt()
+        );
+
+        realtimeMessagingService.publishToUser(peer.getId(), "upi-chat", Map.of(
+                "peerUserId", myUserId,
+                "item", dtoForRecipient
+        ));
+        realtimeMessagingService.publishToUser(myUserId, "upi-chat", Map.of(
+                "peerUserId", peer.getId(),
+                "item", dtoForSender
+        ));
+
+        return dtoForSender;
     }
 
     public TransferResponse payViaUpi(Long userId, String idempotencyKey, UpiPayRequest req) {

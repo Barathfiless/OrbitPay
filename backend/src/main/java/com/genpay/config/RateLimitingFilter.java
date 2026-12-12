@@ -104,6 +104,9 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         if (path.startsWith("/api/transfers") && "POST".equalsIgnoreCase(method)) {
             return "transfers:" + clientIp;
         }
+        if (path.startsWith("/api/orbit-payments/") && "POST".equalsIgnoreCase(method)) {
+            return "orbit-sms:" + clientIp;
+        }
         return null;
     }
 

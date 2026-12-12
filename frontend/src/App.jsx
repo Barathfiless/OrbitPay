@@ -3,6 +3,7 @@ import { Toaster } from 'react-hot-toast'
 import { useAuth } from './store/authStore.jsx'
 import LandingPage from './pages/LandingPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
+import OrbitPaymentsPage from './pages/OrbitPaymentsPage.jsx'
 import CustomerDashboard from './pages/CustomerDashboard.jsx'
 import BankManagementDashboard from './pages/BankManagementDashboard.jsx'
 import AdminDashboard from './pages/AdminDashboard.jsx'
@@ -92,6 +93,7 @@ export default function App() {
           }
         />
         <Route path="/" element={<LandingPage />} />
+        <Route path="/orbit-payments" element={<OrbitPaymentsPage />} />
         <Route path="*" element={<RoleRedirect />} />
       </Routes>
     </BrowserRouter>
