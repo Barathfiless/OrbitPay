@@ -21,6 +21,7 @@ export default function PortalHeader({
   const roleLabel = ROLE_LABELS[roleKey] || 'Customer'
   const isAdmin = roleKey === 'ADMIN'
   const isBankManagement = roleKey === 'BANK_MANAGEMENT'
+  const isCustomer = !isAdmin && !isBankManagement
   const [latencyMs, setLatencyMs] = useState(null)
 
   useEffect(() => {
@@ -46,12 +47,17 @@ export default function PortalHeader({
 
   return (
     <header
-      className={`sticky top-0 z-40 text-white border-b border-white/10 ${isAdmin ? 'ios-liquid-dark' : 'bg-[#02070B]'
-        }`}
+      className={`sticky top-0 z-40 border-b ${
+        isCustomer
+          ? 'bg-white/85 backdrop-blur-xl text-[#1D1D1F] border-black/[0.06]'
+          : isAdmin
+          ? 'ios-liquid-dark text-white border-white/10'
+          : 'bg-[#02070B] text-white border-white/10'
+      }`}
     >
-      <div className="w-full h-16 px-4 sm:px-8 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
-          {!isAdmin && onToggleSidebar && (
+      <div className="w-full h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          {isBankManagement && onToggleSidebar && (
             <button
               type="button"
               onClick={onToggleSidebar}
@@ -62,32 +68,60 @@ export default function PortalHeader({
             </button>
           )}
 
-          {isAdmin && onToggleSidebar && (
+          {(isAdmin || isCustomer) && onToggleSidebar && (
             <button
               type="button"
               onClick={onToggleSidebar}
-              className="p-1.5 rounded-lg text-white/80 hover:text-[#E5C16C] hover:bg-white/10 flex items-center justify-center transition-colors"
+              className={`flex items-center justify-center transition-colors ${
+                isCustomer
+                  ? 'w-9 h-9 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F]'
+                  : 'p-1.5 rounded-lg text-white/80 hover:text-[#E5C16C] hover:bg-white/10'
+              }`}
               title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
               aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             >
-              {sidebarOpen ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
+              {isCustomer ? (
+                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                  {sidebarOpen ? (
+                    <ChevronLeft size={14} strokeWidth={2.2} />
+                  ) : (
+                    <ChevronRight size={14} strokeWidth={2.2} />
+                  )}
+                </span>
+              ) : sidebarOpen ? (
+                <ChevronLeft size={18} />
+              ) : (
+                <ChevronRight size={18} />
+              )}
             </button>
           )}
 
-          {(isAdmin || isBankManagement) && onRefresh && (
+          {onRefresh && (
             <button
               type="button"
               onClick={onRefresh}
               disabled={refreshing}
               title="Refresh Portal Data"
               aria-label="Refresh Portal Data"
-              className={`p-1.5 flex items-center justify-center transition-colors ${
-                isAdmin
-                  ? 'text-[#E5C16C] hover:text-white'
-                  : 'text-[#2DD4BF] hover:text-white'
+              className={`flex items-center justify-center transition-colors ${
+                isCustomer
+                  ? 'w-9 h-9 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F]'
+                  : isAdmin
+                  ? 'p-1.5 text-[#E5C16C] hover:text-white'
+                  : 'p-1.5 text-[#2DD4BF] hover:text-white'
               }`}
             >
-              <RotateCw size={17} className={refreshing ? 'animate-spin' : ''} />
+              {isCustomer ? (
+                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                  <RotateCw
+                    size={13}
+                    strokeWidth={2.2}
+                    className={refreshing ? 'animate-spin' : ''}
+                  />
+                </span>
+              ) : (
+                <RotateCw size={17} className={refreshing ? 'animate-spin' : ''} />
+              )}
             </button>
           )}
 
@@ -96,29 +130,33 @@ export default function PortalHeader({
               ORBITPAY
             </span>
           ) : (
-            <>
-              <OrbitLogo light />
-              <span className="h-5 w-px bg-white/15 hidden sm:inline-block" />
-              <span className="hidden sm:inline-flex items-center rounded-full bg-[#0FA89A]/15 text-[#2DD4BF] border border-[#0FA89A]/30 px-3.5 py-1 text-xs font-semibold">
+            <div className="flex items-center gap-2.5">
+              <OrbitLogo light={false} />
+              <span className="hidden sm:inline-flex items-center rounded-full bg-[#F5F5F7] text-[#6E6E73] border border-black/[0.06] px-2.5 py-0.5 text-[11px] font-medium">
                 {roleLabel}
               </span>
-            </>
+            </div>
           )}
         </div>
 
-        <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex items-center gap-3">
           <div
-            className={`hidden md:inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-white tabular-nums border ${isAdmin
-              ? 'bg-white/15 border-white/25'
-              : 'bg-white/10 border-white/15'
-              }`}
+            className={`hidden md:inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums border ${
+              isCustomer
+                ? 'bg-[#F5F5F7] text-[#1D1D1F] border-black/[0.06]'
+                : isAdmin
+                ? 'bg-white/15 text-white border-white/25'
+                : 'bg-white/10 text-white border-white/15'
+            }`}
             title="Live network latency"
           >
             <Wifi
-              size={14}
+              size={13}
               className={
                 latencyMs === null
-                  ? 'text-white/60'
+                  ? isCustomer
+                    ? 'text-[#86868B]'
+                    : 'text-white/60'
                   : latencyMs <= 80
                     ? 'text-[#18C95B]'
                     : 'text-[#FACC15]'
@@ -127,23 +165,47 @@ export default function PortalHeader({
             <span>{latencyMs !== null ? `${latencyMs}ms` : '--ms'}</span>
           </div>
 
-          <div className="text-right hidden sm:block leading-tight">
-            <p className="text-sm font-medium text-white">
-              {user?.displayName}
-            </p>
-            <p className="text-xs text-white/65">
-              {user?.email}
-            </p>
-          </div>
+          {isCustomer ? (
+            <div className="hidden sm:flex items-center gap-2 rounded-full bg-[#F5F5F7] border border-black/[0.06] pl-1.5 pr-3 py-1">
+              <span className="w-6 h-6 rounded-full bg-[#0071E3] text-white text-[10px] font-bold flex items-center justify-center uppercase">
+                {(user?.displayName || 'U').slice(0, 2)}
+              </span>
+              <span className="text-xs font-semibold text-[#1D1D1F] truncate max-w-[140px]">
+                {user?.displayName}
+              </span>
+              <span className="text-[11px] text-[#6E6E73] truncate max-w-[150px] hidden lg:inline">
+                • {user?.email}
+              </span>
+            </div>
+          ) : (
+            <div className="text-right hidden sm:block leading-tight">
+              <p className="text-sm font-medium text-white">
+                {user?.displayName}
+              </p>
+              <p className="text-xs text-white/65">
+                {user?.email}
+              </p>
+            </div>
+          )}
 
-          <NotificationBell />
+          <NotificationBell appleLight={isCustomer} />
 
           {!isAdmin && (
             <button
               onClick={logout}
-              className="btn-primary py-2 px-5 text-sm"
+              className={
+                isCustomer
+                  ? 'text-xs font-semibold text-[#1D1D1F] bg-[#ECECEE] hover:bg-[#E2E2E7] pr-3.5 pl-1.5 py-1.5 rounded-full transition-colors inline-flex items-center gap-2'
+                  : 'btn-primary py-2 px-5 text-sm'
+              }
             >
-              <LogOut size={14} />
+              {isCustomer ? (
+                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                  <LogOut size={12} strokeWidth={2.2} />
+                </span>
+              ) : (
+                <LogOut size={14} />
+              )}
               <span>Sign Out</span>
             </button>
           )}

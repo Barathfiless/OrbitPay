@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Home,
   Smartphone,
@@ -18,6 +18,11 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
   ArrowRight,
+  ChevronRight,
+  Copy,
+  Eye,
+  EyeOff,
+  Wifi,
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -55,16 +60,18 @@ const SIDEBAR_ITEMS = [
 ]
 
 function StatusTag({ status }) {
-  const styles =
-    status === 'APPROVED' || status === 'COMPLETED'
-      ? 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
-      : status === 'REJECTED' || status === 'FAILED'
-        ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
-        : 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
+  const s = String(status || '').toUpperCase()
+  const dotColor =
+    s === 'APPROVED' || s === 'COMPLETED' || s === 'ACTIVE'
+      ? 'bg-[#10B981]'
+      : s === 'REJECTED' || s === 'FAILED'
+      ? 'bg-[#EF4444]'
+      : 'bg-[#F59E0B]'
 
   return (
-    <span className={`inline-block text-xs font-semibold uppercase px-3 py-1 rounded-full border ${styles}`}>
-      {status}
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-[11px] font-semibold uppercase tracking-wide">
+      <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
+      <span>{status}</span>
     </span>
   )
 }
@@ -82,9 +89,166 @@ function formatDateTime(iso) {
   })
 }
 
+function Orbit3DCard({ primaryAccount, profile, showCardSecrets }) {
+  const cardRef = useRef(null)
+  const glareRef = useRef(null)
+  const stateRef = useRef({
+    targetX: 0,
+    targetY: 0,
+    curX: 0,
+    curY: 0,
+    dragging: false,
+    startX: 0,
+    startY: 0,
+    baseRotX: 0,
+    baseRotY: 0,
+    rafId: null,
+  })
+
+  useEffect(() => {
+    const s = stateRef.current
+    const tick = () => {
+      s.curX += (s.targetX - s.curX) * 0.14
+      s.curY += (s.targetY - s.curY) * 0.14
+      if (cardRef.current) {
+        cardRef.current.style.transform = `perspective(1000px) rotateX(${s.curX.toFixed(3)}deg) rotateY(${s.curY.toFixed(3)}deg)`
+      }
+      if (
+        Math.abs(s.targetX - s.curX) > 0.01 ||
+        Math.abs(s.targetY - s.curY) > 0.01 ||
+        s.dragging
+      ) {
+        s.rafId = requestAnimationFrame(tick)
+      } else {
+        s.rafId = null
+      }
+    }
+    s.ensureTick = () => {
+      if (!s.rafId) s.rafId = requestAnimationFrame(tick)
+    }
+    return () => {
+      if (s.rafId) cancelAnimationFrame(s.rafId)
+    }
+  }, [])
+
+  const updateGlare = (clientX, clientY) => {
+    if (!cardRef.current || !glareRef.current) return
+    const rect = cardRef.current.getBoundingClientRect()
+    const px = ((clientX - rect.left) / rect.width) * 100
+    const py = ((clientY - rect.top) / rect.height) * 100
+    glareRef.current.style.background = `radial-gradient(circle at ${px}% ${py}%, rgba(255,255,255,0.22), transparent 60%)`
+    glareRef.current.style.opacity = '1'
+  }
+
+  const handlePointerDown = (e) => {
+    const s = stateRef.current
+    s.dragging = true
+    s.startX = e.clientX
+    s.startY = e.clientY
+    s.baseRotX = s.targetX
+    s.baseRotY = s.targetY
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    s.ensureTick?.()
+  }
+
+  const handlePointerMove = (e) => {
+    const s = stateRef.current
+    if (!cardRef.current) return
+    updateGlare(e.clientX, e.clientY)
+    if (s.dragging) {
+      const dx = e.clientX - s.startX
+      const dy = e.clientY - s.startY
+      s.targetY = s.baseRotY + dx * 0.45
+      s.targetX = Math.max(-45, Math.min(45, s.baseRotX - dy * 0.35))
+    } else {
+      const rect = cardRef.current.getBoundingClientRect()
+      const nx = (e.clientX - rect.left) / rect.width - 0.5
+      const ny = (e.clientY - rect.top) / rect.height - 0.5
+      s.targetY = nx * 24
+      s.targetX = -ny * 20
+    }
+    s.ensureTick?.()
+  }
+
+  const handlePointerUpOrLeave = () => {
+    const s = stateRef.current
+    s.dragging = false
+    s.targetX = 0
+    s.targetY = 0
+    if (glareRef.current) glareRef.current.style.opacity = '0'
+    s.ensureTick?.()
+  }
+
+  return (
+    <div
+      ref={cardRef}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUpOrLeave}
+      onPointerCancel={handlePointerUpOrLeave}
+      onPointerLeave={handlePointerUpOrLeave}
+      style={{ transformStyle: 'preserve-3d', willChange: 'transform' }}
+      className="relative overflow-hidden select-none cursor-grab active:cursor-grabbing rounded-2xl p-5 bg-gradient-to-br from-[#1C1C1E] via-[#111113] to-[#000000] text-white shadow-[0_18px_40px_rgba(0,0,0,0.22)] flex flex-col justify-between aspect-[1.68/1] w-full max-w-[390px] mx-auto"
+    >
+      <div
+        ref={glareRef}
+        style={{ opacity: 0, transition: 'opacity 200ms ease' }}
+        className="pointer-events-none absolute inset-0 z-10"
+      />
+
+      <div className="flex items-center justify-between relative z-20">
+        <span className="text-sm font-semibold tracking-tight">OrbitPay</span>
+        <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-white/70">
+          {primaryAccount?.bankName || 'ORBITPAY PRIVATE'}
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2.5 my-2 relative z-20">
+        <div className="w-9 h-7 rounded-md bg-gradient-to-br from-[#E5E7EB] via-[#D1D5DB] to-[#9CA3AF] opacity-90" />
+        <Wifi size={16} className="rotate-90 text-white/65" />
+      </div>
+
+      <p className="font-mono text-base sm:text-lg tracking-[0.18em] font-semibold relative z-20">
+        {showCardSecrets
+          ? `4532  8910  ${(primaryAccount?.accountNumber || '00004418').slice(-4).padStart(4, '0')}  4418`
+          : '••••  ••••  ••••  4418'}
+      </p>
+
+      <div className="flex items-end justify-between pt-2 border-t border-white/10 text-xs relative z-20">
+        <div>
+          <p className="text-[9px] font-mono uppercase tracking-widest text-white/50">
+            CARDHOLDER
+          </p>
+          <p className="font-semibold mt-0.5 truncate max-w-[180px]">
+            {profile?.displayName || 'Demo Merchant'}
+          </p>
+        </div>
+        <div className="flex items-end gap-5">
+          <div>
+            <p className="text-[9px] font-mono uppercase tracking-widest text-white/50">
+              EXP
+            </p>
+            <p className="font-mono font-semibold mt-0.5">09/30</p>
+          </div>
+          <div>
+            <p className="text-[9px] font-mono uppercase tracking-widest text-white/50">
+              CVV
+            </p>
+            <p className="font-mono font-semibold mt-0.5">
+              {showCardSecrets ? '842' : '•••'}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function CustomerDashboard() {
   const [activeNav, setActiveNav] = useState('home')
-  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [showCardSecrets, setShowCardSecrets] = useState(false)
 
   const [loading, setLoading] = useState(true)
   const [profile, setProfile] = useState(null)
@@ -122,7 +286,8 @@ export default function CustomerDashboard() {
   const [exportingCsv, setExportingCsv] = useState(false)
 
   const loadData = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true)
+    if (silent) setRefreshing(true)
+    else setLoading(true)
     try {
       const [prof, wlt, banks, reqs, upi] = await Promise.all([
         getMyProfile(),
@@ -149,6 +314,7 @@ export default function CustomerDashboard() {
       toast.error(err.response?.data?.message || 'Failed to load customer portal')
     } finally {
       if (!silent) setLoading(false)
+      setRefreshing(false)
     }
   }, [])
 
@@ -320,55 +486,72 @@ export default function CustomerDashboard() {
   }
 
   const currentNavMeta = SIDEBAR_ITEMS.find((i) => i.id === activeNav) || SIDEBAR_ITEMS[0]
+  const hourNow = new Date().getHours()
+  const greetingPrefix =
+    hourNow < 12 ? 'Good morning' : hourNow < 17 ? 'Good afternoon' : 'Good evening'
+  const primaryAccount = approvedAccounts[0] || null
+  const primaryUpi = upiProfile ? upiProfile.upiId : profile?.paymentId || ''
+
+  const handleCopyUpi = () => {
+    if (!primaryUpi) return
+    navigator.clipboard?.writeText(primaryUpi)
+    toast.success('Copied UPI handle')
+  }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
-      <PortalHeader onToggleSidebar={() => setSidebarOpen((v) => !v)} />
+    <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] flex flex-col">
+      <PortalHeader
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((v) => !v)}
+        onRefresh={() => loadData(true)}
+        refreshing={refreshing}
+      />
 
       <div className="flex-1 flex relative">
         {/* Mobile Sidebar Backdrop */}
         {sidebarOpen && (
           <div
-            className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+            className="fixed inset-0 z-30 bg-black/30 backdrop-blur-[2px] lg:hidden"
             onClick={() => setSidebarOpen(false)}
           />
         )}
 
-        {/* LEFT SIDEBAR NAVIGATION (5 OPTIONS) */}
+        {/* LEFT SIDEBAR NAVIGATION (APPLE-STYLE, COLLAPSIBLE) */}
         <aside
-          className={`fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] w-72 bg-white border-r border-[#E5E7EB] flex flex-col justify-between transition-transform duration-200 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-            }`}
+          className={`fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] bg-white border-r border-black/[0.06] flex flex-col justify-between transition-all duration-200 flex-shrink-0 overflow-hidden ${
+            sidebarOpen
+              ? 'w-64 translate-x-0'
+              : 'w-64 -translate-x-full lg:translate-x-0 lg:w-0 lg:border-r-0'
+          }`}
         >
-          <div className="p-5 space-y-5 overflow-y-auto">
-            {/* Dark Institutional Account Summary Tile */}
-            <div className="p-4 rounded-xl bg-[#02070B] text-white space-y-3 border border-white/10">
+          <div className="p-4 space-y-5 overflow-y-auto w-64">
+            {/* Apple-Style Light Wallet Summary Tile */}
+            <div className="p-4 rounded-2xl bg-[#F5F5F7] border border-black/[0.05] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#9CA3AF] whitespace-nowrap">
+                <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#6E6E73]">
                   Wallet Balance
                 </p>
-                <span
-                  className={`inline-flex items-center whitespace-nowrap flex-shrink-0 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${upiProfile
-                      ? 'bg-[#0FA89A] text-[#031F1C]'
-                      : 'bg-white/10 text-[#2DD4BF] border border-[#0FA89A]/30'
-                    }`}
-                >
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#059669]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
                   {upiProfile ? 'UPI Active' : 'UPI Unlinked'}
                 </span>
               </div>
 
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center flex-shrink-0">
-                  <Wallet size={20} className="text-[#2DD4BF]" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-2xl font-bold text-white tabular-nums leading-tight">
-                    {wallet?.formattedBalance || '₹0.00'}
-                  </p>
-                  <p className="text-xs text-white/65 truncate mt-0.5">
-                    {upiProfile ? upiProfile.upiId : profile?.paymentId}
-                  </p>
-                </div>
-              </div>
+              <p className="text-2xl font-bold text-[#1D1D1F] tabular-nums tracking-tight">
+                {wallet?.formattedBalance || '₹0.00'}
+              </p>
+
+              <button
+                type="button"
+                onClick={handleCopyUpi}
+                className="w-full flex items-center justify-between gap-2 pl-3.5 pr-1.5 py-1.5 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-xs font-mono text-[#1D1D1F] transition-colors"
+                title="Copy UPI / Payment ID"
+              >
+                <span className="truncate font-semibold">{primaryUpi}</span>
+                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center flex-shrink-0">
+                  <Copy size={11} strokeWidth={2.2} />
+                </span>
+              </button>
             </div>
 
             {/* 5 Customer Navigation Items */}
@@ -376,156 +559,341 @@ export default function CustomerDashboard() {
               {SIDEBAR_ITEMS.map((item) => {
                 const Icon = item.icon
                 const isActive = activeNav === item.id
+                const badgeCount =
+                  item.id === 'statements'
+                    ? statementEntries.length
+                    : item.id === 'account_details'
+                    ? approvedAccounts.length
+                    : 0
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => {
                       setActiveNav(item.id)
-                      setSidebarOpen(false)
+                      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                        setSidebarOpen(false)
+                      }
                     }}
-                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all ${isActive
-                        ? 'bg-[#1C48F2] text-white shadow-sm'
-                        : 'text-[#374151] hover:bg-[#F3F4F6] hover:text-[#111827]'
-                      }`}
+                    className={`w-full flex items-center justify-between gap-2.5 pl-2 pr-3.5 py-2 rounded-full text-left text-sm font-semibold transition-all ${
+                      isActive
+                        ? 'bg-[#0071E3] text-white shadow-sm'
+                        : 'bg-[#ECECEE]/75 text-[#1D1D1F] hover:bg-[#E2E2E7]'
+                    }`}
                   >
-                    <Icon
-                      size={18}
-                      className={isActive ? 'text-white' : 'text-[#6B7280]'}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-base font-semibold leading-tight">
-                        {item.label}
-                      </p>
-                      <p
-                        className={`text-xs truncate mt-0.5 ${isActive ? 'text-white/80' : 'text-[#6B7280]'
-                          }`}
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-7 h-7 rounded-full border-[1.5px] flex items-center justify-center flex-shrink-0 ${
+                          isActive
+                            ? 'border-white/85 text-white'
+                            : 'border-[#1D1D1F]/75 text-[#1D1D1F]'
+                        }`}
                       >
-                        {item.desc}
-                      </p>
-                    </div>
+                        <Icon size={14} strokeWidth={2.1} />
+                      </span>
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {badgeCount > 0 && (
+                      <span
+                        className={`text-[11px] font-mono px-2 py-0.5 rounded-full ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : 'text-[#059669] bg-[#ECFDF5]'
+                        }`}
+                      >
+                        {badgeCount}
+                      </span>
+                    )}
                   </button>
                 )
               })}
             </nav>
           </div>
 
-          <div className="p-4 border-t border-[#E5E7EB] text-xs text-[#6B7280] flex items-center justify-between">
+          <div className="p-4 border-t border-black/[0.06] text-xs text-[#6E6E73] flex items-center justify-between w-64">
             <span>OrbitPay Customer</span>
             <button
               type="button"
               onClick={() => loadData(true)}
-              className="inline-flex items-center gap-1 text-[#1C48F2] font-semibold hover:underline"
+              className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] pl-1.5 pr-3 py-1 inline-flex items-center gap-1.5 text-[#1D1D1F] font-semibold transition-colors"
             >
-              <RefreshCw size={12} />
-              Refresh
+              <span className="w-5 h-5 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                <RefreshCw size={10} strokeWidth={2.2} className={refreshing ? 'animate-spin' : ''} />
+              </span>
+              <span>Refresh</span>
             </button>
           </div>
         </aside>
 
-        {/* MAIN CONTENT WORKSPACE */}
-        <main className="flex-1 min-w-0 px-4 sm:px-8 py-8 max-w-6xl w-full mx-auto space-y-6">
-          {/* Page Header */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E7EB] pb-5">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#111827]">
-                {currentNavMeta.label}
+        {/* MAIN CONTENT WORKSPACE (FLUSH NEXT TO SIDEBAR — NO GAP) */}
+        <main className="flex-1 min-w-0 px-5 sm:px-7 py-6 w-full space-y-6">
+          {/* Apple-Style Page Header */}
+          {activeNav === 'home' ? (
+            <div className="space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6E6E73]">
+                ORBITPAY PRIVATE{primaryAccount ? ` • ${primaryAccount.bankName}` : ''}
+              </p>
+              <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
+                {greetingPrefix}, {profile?.displayName || 'Customer'}.
               </h1>
-              <p className="text-base text-[#4B5563] mt-1">
-                {profile?.displayName} • {profile?.email}
-                {approvedAccounts[0]
-                  ? ` • Active Account ${approvedAccounts[0].accountNumber} (${approvedAccounts[0].bankName})`
-                  : ''}
+              <p className="text-sm text-[#6E6E73] flex flex-wrap items-center gap-2 pt-0.5">
+                <span>
+                  Account{' '}
+                  <span className="font-mono font-semibold text-[#1D1D1F]">
+                    {primaryAccount ? primaryAccount.accountNumber : profile?.paymentId}
+                  </span>
+                </span>
+                <span>•</span>
+                <span className="inline-flex items-center gap-1.5 text-[#059669] font-medium">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+                  Verified &amp; Active
+                </span>
               </p>
             </div>
+          ) : activeNav !== 'upi' ? (
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6E6E73]">
+                  {activeNav === 'statements' ? 'DOUBLE-ENTRY LEDGER' : 'ORBITPAY CUSTOMER'}
+                </p>
+                <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#1D1D1F] mt-0.5">
+                  {currentNavMeta.label}
+                </h1>
+              </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleAddFunds}
-                disabled={addingFunds}
-                className="btn-secondary text-sm py-2 px-4"
-              >
-                {addingFunds ? (
-                  <Spinner size={14} />
-                ) : (
-                  <Banknote size={16} className="text-[#059669]" />
-                )}
-                <span>Add ₹1,000 Test Funds</span>
-              </button>
-              {activeNav !== 'upi' && (
+              {activeNav === 'statements' ? (
                 <button
                   type="button"
-                  onClick={() => setActiveNav('upi')}
-                  className="btn-primary text-sm py-2 px-5"
+                  onClick={handleDownloadStatement}
+                  disabled={exportingCsv}
+                  className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 shadow-sm transition-colors"
                 >
-                  <Smartphone size={16} />
-                  <span>{upiProfile ? 'Open UPI & GPay' : 'Setup UPI ID'}</span>
+                  <span className="w-6 h-6 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
+                    {exportingCsv ? <Spinner size={12} color="white" /> : <Download size={12} strokeWidth={2.2} />}
+                  </span>
+                  <span>Download CSV Statement</span>
                 </button>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleAddFunds}
+                    disabled={addingFunds}
+                    className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
+                  >
+                    <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                      {addingFunds ? <Spinner size={12} /> : <Plus size={12} strokeWidth={2.3} />}
+                    </span>
+                    <span>Add ₹1,000 Test Funds</span>
+                  </button>
+                  {activeNav !== 'upi' && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveNav('upi')}
+                      className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
+                    >
+                      <span className="w-6 h-6 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
+                        <Smartphone size={12} strokeWidth={2.2} />
+                      </span>
+                      <span>{upiProfile ? 'Open UPI & GPay' : 'Setup UPI ID'}</span>
+                    </button>
+                  )}
+                </div>
               )}
             </div>
-          </div>
+          ) : null}
 
-          {/* ─── 1. HOME ──────────────────────────────────────────────────────── */}
+          {/* ─── 1. HOME (APPLE.COM HERO CARDS + KPIS) ─────────────────────────── */}
           {activeNav === 'home' && (
             <div className="space-y-6">
-              {/* Summary KPIs */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <div className="panel p-5 flex items-start justify-between gap-3">
-                  <div>
-                    <p className="section-label">Available Balance</p>
-                    <p className="text-2xl sm:text-3xl font-bold text-[#111827] mt-2 tabular-nums">
-                      {wallet?.formattedBalance || '₹0.00'}
-                    </p>
+              {/* Apple-Style 2-Column Hero Cards */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                {/* Left Hero: Centered 3D OrbitPay Virtual Card */}
+                <div className="bg-white rounded-[24px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex flex-col justify-between space-y-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#6E6E73]">
+                      OrbitPay Virtual Card
+                    </span>
+                    <span className="text-xs font-semibold text-[#059669]">
+                      {primaryAccount ? 'Active' : 'Wallet Ready'}
+                    </span>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#059669] flex items-center justify-center flex-shrink-0">
-                    <Wallet size={20} />
+
+                  {/* Interactive 60fps 3D Hover & Drag Card */}
+                  <div className="py-1">
+                    <Orbit3DCard
+                      primaryAccount={primaryAccount}
+                      profile={profile}
+                      showCardSecrets={showCardSecrets}
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowCardSecrets((v) => !v)}
+                      className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
+                    >
+                      <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                        {showCardSecrets ? (
+                          <EyeOff size={12} strokeWidth={2.2} />
+                        ) : (
+                          <Eye size={12} strokeWidth={2.2} />
+                        )}
+                      </span>
+                      <span>{showCardSecrets ? 'Hide Card' : 'Reveal Card'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyUpi}
+                      className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
+                    >
+                      <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                        <Copy size={12} strokeWidth={2.2} />
+                      </span>
+                      <span>Copy UPI ID</span>
+                    </button>
                   </div>
                 </div>
 
-                <div className="panel p-5 flex items-start justify-between gap-3">
+                {/* Right Hero: Centered Available Balance & Quick Actions */}
+                <div className="bg-white rounded-[24px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex flex-col justify-between space-y-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#6E6E73]">
+                      Available Balance
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#059669]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+                      {upiProfile ? 'UPI Active' : 'Wallet Ready'}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col items-center text-center space-y-3 py-2">
+                    <p className="text-5xl sm:text-6xl font-bold tracking-[-0.03em] text-[#1D1D1F] tabular-nums">
+                      {wallet?.formattedBalance || '₹0.00'}
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+                      <span className="text-[#6E6E73]">UPI Handle</span>
+                      <button
+                        type="button"
+                        onClick={handleCopyUpi}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F5F7] text-[#0071E3] font-mono font-medium hover:bg-[#E8E8ED] transition-colors"
+                      >
+                        <span>{primaryUpi}</span>
+                        <Copy size={11} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4 pt-4 border-t border-black/[0.06] text-xs text-center">
+                      <div>
+                        <p className="text-[#6E6E73]">Primary Institution</p>
+                        <p className="font-semibold text-[#1D1D1F] mt-0.5 truncate">
+                          {primaryAccount?.bankName || 'OrbitPay Wallet'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[#6E6E73]">Payment ID</p>
+                        <p className="font-mono font-semibold text-[#1D1D1F] mt-0.5 truncate">
+                          {profile?.paymentId || '—'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setActiveNav('upi')}
+                        className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold pl-4 pr-2 py-1.5 inline-flex items-center gap-2 shadow-sm transition-colors"
+                      >
+                        <span>{upiProfile ? 'Send Money / UPI' : 'Setup UPI ID'}</span>
+                        <span className="w-6 h-6 rounded-full border-[1.5px] border-white/85 text-white flex items-center justify-center">
+                          <ChevronRight size={13} strokeWidth={2.4} />
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleAddFunds}
+                        disabled={addingFunds}
+                        className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
+                      >
+                        <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                          {addingFunds ? <Spinner size={12} /> : <Plus size={12} strokeWidth={2.4} />}
+                        </span>
+                        <span>Add ₹1,000 Test Funds</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Summary KPIs */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="bg-white rounded-[20px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] flex items-start justify-between gap-3">
+                  <div>
+                    <p className="section-label">Available Balance</p>
+                    <p className="text-2xl sm:text-3xl font-bold text-[#1D1D1F] mt-2 tabular-nums">
+                      {wallet?.formattedBalance || '₹0.00'}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
+                    <span className="w-7 h-7 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                      <Wallet size={14} strokeWidth={2.1} />
+                    </span>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-[20px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div>
                     <p className="section-label">Verified Bank Accounts</p>
                     <p className="text-2xl sm:text-3xl font-bold text-[#059669] mt-2 tabular-nums">
                       {approvedAccounts.length}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] text-[#1C48F2] flex items-center justify-center flex-shrink-0">
-                    <Landmark size={20} />
+                  <div className="w-10 h-10 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
+                    <span className="w-7 h-7 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                      <Landmark size={14} strokeWidth={2.1} />
+                    </span>
                   </div>
                 </div>
 
-                <div className="panel p-5 flex items-start justify-between gap-3">
+                <div className="bg-white rounded-[20px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div>
                     <p className="section-label">Pending Applications</p>
                     <p className="text-2xl sm:text-3xl font-bold text-[#D97706] mt-2 tabular-nums">
                       {pendingRequests.length}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#FFFBEB] text-[#D97706] flex items-center justify-center flex-shrink-0">
-                    <Clock size={20} />
+                  <div className="w-10 h-10 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
+                    <span className="w-7 h-7 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                      <Clock size={14} strokeWidth={2.1} />
+                    </span>
                   </div>
                 </div>
 
-                <div className="panel p-5 flex items-start justify-between gap-3">
+                <div className="bg-white rounded-[20px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="section-label">UPI Status</p>
-                    <p className="text-sm sm:text-base font-bold text-[#1C48F2] mt-2 break-all leading-snug">
+                    <p className="text-sm sm:text-base font-bold text-[#0071E3] mt-2 break-all leading-snug">
                       {upiProfile ? upiProfile.upiId : 'Not Created'}
                     </p>
                     {!upiProfile && (
                       <button
                         type="button"
                         onClick={() => setActiveNav('upi')}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#0FA89A] hover:underline mt-1"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#0071E3] hover:underline mt-1"
                       >
                         <span>Create UPI ID</span>
-                        <ArrowRight size={12} />
+                        <ChevronRight size={13} strokeWidth={2.3} />
                       </button>
                     )}
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#F0FDFA] text-[#0F766E] flex items-center justify-center flex-shrink-0">
-                    <Zap size={20} />
+                  <div className="w-10 h-10 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
+                    <span className="w-7 h-7 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                      <Zap size={14} strokeWidth={2.1} />
+                    </span>
                   </div>
                 </div>
               </div>
@@ -535,85 +903,105 @@ export default function CustomerDashboard() {
                 <button
                   type="button"
                   onClick={() => setActiveNav('upi')}
-                  className="panel p-5 h-full text-left hover:border-[#1C48F2] hover:shadow-sm transition-all flex items-center justify-between gap-3"
+                  className="bg-white rounded-[20px] p-5 h-full text-left shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] hover:shadow-[0_6px_24px_rgba(0,0,0,0.06)] transition-all flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#F0FDFA] text-[#0F766E] flex items-center justify-center flex-shrink-0">
-                      <Smartphone size={20} />
+                    <div className="w-10 h-10 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
+                      <span className="w-7 h-7 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                        <Smartphone size={14} strokeWidth={2.1} />
+                      </span>
                     </div>
                     <div className="min-w-0">
-                      <p className="text-base font-bold text-[#111827] leading-snug">
+                      <p className="text-base font-bold text-[#1D1D1F] leading-snug">
                         {upiProfile ? 'UPI & GPay Chats' : 'Activate UPI ID'}
                       </p>
-                      <p className="text-sm text-[#6B7280] mt-0.5 leading-snug">
+                      <p className="text-sm text-[#6E6E73] mt-0.5 leading-snug">
                         {upiProfile
                           ? 'Pay contacts, view QR & chat'
                           : 'Link phone & bank to start UPI'}
                       </p>
                     </div>
                   </div>
-                  <ArrowRight size={17} className="text-[#1C48F2] flex-shrink-0" />
+                  <span className="w-9 h-9 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
+                    <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                      <ChevronRight size={13} strokeWidth={2.3} />
+                    </span>
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveNav('statements')}
-                  className="panel p-5 h-full text-left hover:border-[#1C48F2] hover:shadow-sm transition-all flex items-center justify-between gap-3"
+                  className="bg-white rounded-[20px] p-5 h-full text-left shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] hover:shadow-[0_6px_24px_rgba(0,0,0,0.06)] transition-all flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1C48F2] flex items-center justify-center flex-shrink-0">
-                      <FileText size={20} />
+                    <div className="w-10 h-10 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
+                      <span className="w-7 h-7 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                        <FileText size={14} strokeWidth={2.1} />
+                      </span>
                     </div>
                     <div className="min-w-0">
-                      <p className="text-base font-bold text-[#111827] leading-snug">
+                      <p className="text-base font-bold text-[#1D1D1F] leading-snug">
                         Mini Statements
                       </p>
-                      <p className="text-sm text-[#6B7280] mt-0.5 leading-snug">
+                      <p className="text-sm text-[#6E6E73] mt-0.5 leading-snug">
                         Credits, debits & CSV export
                       </p>
                     </div>
                   </div>
-                  <ArrowRight size={17} className="text-[#1C48F2] flex-shrink-0" />
+                  <span className="w-9 h-9 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
+                    <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                      <ChevronRight size={13} strokeWidth={2.3} />
+                    </span>
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveNav('account_details')}
-                  className="panel p-5 h-full text-left hover:border-[#1C48F2] hover:shadow-sm transition-all flex items-center justify-between gap-3"
+                  className="bg-white rounded-[20px] p-5 h-full text-left shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] hover:shadow-[0_6px_24px_rgba(0,0,0,0.06)] transition-all flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] text-[#1C48F2] flex items-center justify-center flex-shrink-0">
-                      <Landmark size={20} />
+                    <div className="w-10 h-10 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
+                      <span className="w-7 h-7 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                        <Landmark size={14} strokeWidth={2.1} />
+                      </span>
                     </div>
                     <div className="min-w-0">
-                      <p className="text-base font-bold text-[#111827] leading-snug">
+                      <p className="text-base font-bold text-[#1D1D1F] leading-snug">
                         Account Details
                       </p>
-                      <p className="text-sm text-[#6B7280] mt-0.5 leading-snug">
+                      <p className="text-sm text-[#6E6E73] mt-0.5 leading-snug">
                         Account numbers, limits & KYC
                       </p>
                     </div>
                   </div>
-                  <ArrowRight size={17} className="text-[#1C48F2] flex-shrink-0" />
+                  <span className="w-9 h-9 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
+                    <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                      <ChevronRight size={13} strokeWidth={2.3} />
+                    </span>
+                  </span>
                 </button>
               </div>
 
               {/* My Bank Accounts & Applications Table */}
-              <div className="panel overflow-hidden">
-                <div className="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB] flex items-center justify-between">
-                  <p className="section-label">My Bank Accounts & Applications</p>
-                  <span className="text-xs text-[#6B7280]">
+              <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
+                <div className="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6E6E73]">
+                    My Bank Accounts &amp; Applications
+                  </p>
+                  <span className="text-xs font-medium text-[#6E6E73]">
                     {myRequests.length} total
                   </span>
                 </div>
                 {myRequests.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-[#6B7280]">
+                  <div className="p-8 text-center text-sm text-[#6E6E73]">
                     No bank accounts yet. Choose any approved partner bank below to submit your KYC application.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="bg-[#F9FAFB] border-b border-[#E5E7EB] text-xs uppercase text-[#6B7280]">
+                      <thead className="bg-[#F5F5F7]/70 border-b border-black/[0.06] text-[11px] uppercase tracking-wider text-[#6E6E73]">
                         <tr>
                           <th className="py-3.5 px-6 font-semibold">Institution</th>
                           <th className="py-3.5 px-6 font-semibold">Account Number</th>
@@ -621,13 +1009,13 @@ export default function CustomerDashboard() {
                           <th className="py-3.5 px-6 font-semibold">Action / Notes</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E7EB]">
+                      <tbody className="divide-y divide-black/[0.06]">
                         {myRequests.map((req) => (
-                          <tr key={req.id} className="hover:bg-[#F9FAFB]">
-                            <td className="py-4 px-6 font-semibold text-[#111827]">
+                          <tr key={req.id} className="hover:bg-[#F5F5F7]/50 transition-colors">
+                            <td className="py-4 px-6 font-semibold text-[#1D1D1F]">
                               {req.bankName}
                             </td>
-                            <td className="py-4 px-6 font-semibold text-[#1C48F2]">
+                            <td className="py-4 px-6 font-mono font-semibold text-[#1D1D1F]">
                               {req.accountNumber || 'Awaiting Approval'}
                             </td>
                             <td className="py-4 px-6">
@@ -638,15 +1026,17 @@ export default function CustomerDashboard() {
                                 <button
                                   type="button"
                                   onClick={() => setActiveNav('upi')}
-                                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1C48F2] hover:underline"
+                                  className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-3.5 pr-2 py-1.5 inline-flex items-center gap-2 transition-colors"
                                 >
-                                  <span>Open UPI & Payments</span>
-                                  <ArrowRight size={14} />
+                                  <span>Open UPI &amp; Payments</span>
+                                  <span className="w-5 h-5 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                                    <ChevronRight size={11} strokeWidth={2.4} />
+                                  </span>
                                 </button>
                               ) : req.status === 'REJECTED' ? (
                                 <span className="text-sm text-[#DC2626]">{req.rejectionReason}</span>
                               ) : (
-                                <span className="text-sm text-[#D97706]">Pending branch review</span>
+                                <span className="text-sm text-[#6E6E73]">Pending branch review</span>
                               )}
                             </td>
                           </tr>
@@ -658,16 +1048,18 @@ export default function CustomerDashboard() {
               </div>
 
               {/* Approved Partner Banks Directory */}
-              <div className="panel overflow-hidden">
-                <div className="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB]">
-                  <p className="section-label">Approved Partner Banks Directory</p>
+              <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
+                <div className="px-6 py-4 border-b border-black/[0.06]">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6E6E73]">
+                    Approved Partner Banks Directory
+                  </p>
                 </div>
                 {approvedBanks.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-[#6B7280]">
+                  <div className="p-8 text-center text-sm text-[#6E6E73]">
                     No approved banks are published yet.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#E5E7EB]">
+                  <div className="divide-y divide-black/[0.06]">
                     {approvedBanks.map((bank) => {
                       const existing = myRequests.find(
                         (r) =>
@@ -677,38 +1069,44 @@ export default function CustomerDashboard() {
                       return (
                         <div
                           key={bank.id}
-                          className="p-6 flex flex-wrap items-center justify-between gap-4 hover:bg-[#F9FAFB]"
+                          className="p-6 flex flex-wrap items-center justify-between gap-4 hover:bg-[#F5F5F7]/50 transition-colors"
                         >
                           <div className="space-y-1">
                             <div className="flex items-center gap-3">
-                              <h3 className="text-lg font-semibold text-[#111827]">
+                              <h3 className="text-lg font-bold text-[#1D1D1F]">
                                 {bank.bankName}
                               </h3>
                               <StatusTag status={bank.status} />
                             </div>
-                            <p className="text-sm text-[#4B5563]">
+                            <p className="text-sm text-[#6E6E73]">
                               {bank.organizationEmail} • {bank.address}
                             </p>
                           </div>
 
                           <div>
                             {existing?.status === 'APPROVED' ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] px-4 py-2 text-xs font-semibold">
-                                <CheckCircle2 size={14} />
-                                Active ({existing.accountNumber})
+                              <span className="inline-flex items-center gap-2 rounded-full bg-[#ECECEE] text-[#1D1D1F] pl-2 pr-4 py-1.5 text-xs font-semibold">
+                                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                                  <CheckCircle2 size={12} strokeWidth={2.2} />
+                                </span>
+                                <span>Active ({existing.accountNumber})</span>
                               </span>
                             ) : existing?.status === 'PENDING' ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] px-4 py-2 text-xs font-semibold">
-                                <Clock size={14} />
-                                Pending Review
+                              <span className="inline-flex items-center gap-2 rounded-full bg-[#ECECEE] text-[#1D1D1F] pl-2 pr-4 py-1.5 text-xs font-semibold">
+                                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                                  <Clock size={12} strokeWidth={2.2} />
+                                </span>
+                                <span>Pending Review</span>
                               </span>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() => handleOpenApply(bank)}
-                                className="btn-primary text-sm py-2 px-5"
+                                className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
                               >
-                                <Plus size={14} />
+                                <span className="w-6 h-6 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
+                                  <Plus size={12} strokeWidth={2.4} />
+                                </span>
                                 <span>Open Account</span>
                               </button>
                             )}
@@ -734,112 +1132,84 @@ export default function CustomerDashboard() {
             />
           )}
 
-          {/* ─── 3. MINI STATEMENTS ───────────────────────────────────────────── */}
+          {/* ─── 3. MINI STATEMENTS (APPLE-STYLE STATEMENT LIST) ──────────────── */}
           {activeNav === 'statements' && (
             <div className="space-y-5">
-              <div className="panel p-5 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#E8E8ED]/80">
                   {[
                     { id: 'ALL', label: `All Entries (${statementEntries.length})` },
                     { id: 'CREDIT', label: 'Credits (+)' },
-                    { id: 'DEBIT', label: 'Debits (-)' },
+                    { id: 'DEBIT', label: 'Debits (−)' },
                   ].map((f) => (
                     <button
                       key={f.id}
                       type="button"
                       onClick={() => setStatementFilter(f.id)}
-                      className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${statementFilter === f.id
-                          ? 'bg-[#1C48F2] text-white'
-                          : 'bg-[#F3F4F6] text-[#4B5563] hover:text-[#111827]'
-                        }`}
+                      className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
+                        statementFilter === f.id
+                          ? 'bg-white text-[#1D1D1F] shadow-sm'
+                          : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                      }`}
                     >
                       {f.label}
                     </button>
                   ))}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleDownloadStatement}
-                  disabled={exportingCsv}
-                  className="btn-secondary text-sm py-2 px-4"
-                >
-                  {exportingCsv ? <Spinner size={14} /> : <Download size={14} />}
-                  <span>Download CSV Statement</span>
-                </button>
+                <span className="text-xs font-medium text-[#6E6E73] tabular-nums">
+                  Current Ledger Balance:{' '}
+                  <strong className="text-[#1D1D1F] font-bold">
+                    {wallet?.formattedBalance || '₹0.00'}
+                  </strong>
+                </span>
               </div>
 
-              <div className="panel overflow-hidden">
-                <div className="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB] flex items-center justify-between">
-                  <p className="section-label">Account Mini Statement (Double-Entry Ledger)</p>
-                  <span className="text-sm font-semibold text-[#111827] tabular-nums">
-                    Balance: {wallet?.formattedBalance || '₹0.00'}
-                  </span>
-                </div>
-
+              <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
                 {filteredStatements.length === 0 ? (
                   <div className="p-12 text-center space-y-2">
-                    <FileText size={28} className="text-[#9CA3AF] mx-auto" />
-                    <p className="text-base font-medium text-[#111827]">
+                    <FileText size={28} className="text-[#86868B] mx-auto" />
+                    <p className="text-base font-semibold text-[#1D1D1F]">
                       No statement entries found
                     </p>
-                    <p className="text-sm text-[#6B7280]">
+                    <p className="text-sm text-[#6E6E73]">
                       Add test funds or make a UPI transfer to record ledger entries.
                     </p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead className="bg-[#F9FAFB] border-b border-[#E5E7EB] text-xs uppercase text-[#6B7280]">
-                        <tr>
-                          <th className="py-3.5 px-6 font-semibold">Date & Time</th>
-                          <th className="py-3.5 px-6 font-semibold">Type</th>
-                          <th className="py-3.5 px-6 font-semibold">Particulars / Description</th>
-                          <th className="py-3.5 px-6 font-semibold">Reference</th>
-                          <th className="py-3.5 px-6 font-semibold text-right">Amount</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E5E7EB]">
-                        {filteredStatements.map((entry) => {
-                          const isCredit = entry.direction === 'CREDIT'
-                          return (
-                            <tr key={entry.id} className="hover:bg-[#F9FAFB]">
-                              <td className="py-4 px-6 text-[#4B5563] whitespace-nowrap">
-                                {formatDateTime(entry.createdAt)}
-                              </td>
-                              <td className="py-4 px-6">
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${isCredit
-                                      ? 'bg-[#ECFDF5] text-[#047857]'
-                                      : 'bg-[#FEF2F2] text-[#DC2626]'
-                                    }`}
-                                >
-                                  {isCredit ? (
-                                    <ArrowDownLeft size={12} />
-                                  ) : (
-                                    <ArrowUpRight size={12} />
-                                  )}
-                                  {entry.type}
-                                </span>
-                              </td>
-                              <td className="py-4 px-6 font-medium text-[#111827]">
-                                {entry.description}
-                              </td>
-                              <td className="py-4 px-6 text-[#6B7280]">
-                                {entry.referenceType} #{entry.referenceId || entry.transactionId}
-                              </td>
-                              <td
-                                className={`py-4 px-6 text-right font-bold tabular-nums ${isCredit ? 'text-[#059669]' : 'text-[#DC2626]'
-                                  }`}
-                              >
-                                {isCredit ? '+' : '-'}
-                                {entry.formattedAmount}
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
+                  <div className="divide-y divide-black/[0.06]">
+                    {filteredStatements.map((entry) => {
+                      const isCredit = entry.direction === 'CREDIT'
+                      return (
+                        <div
+                          key={entry.id}
+                          className="px-6 py-4 flex items-center justify-between gap-4 hover:bg-[#F5F5F7]/60 transition-colors"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-[#1D1D1F] truncate">
+                              {entry.description || entry.type}
+                            </p>
+                            <p className="text-xs text-[#6E6E73] font-mono mt-0.5">
+                              {formatDateTime(entry.createdAt)} • {entry.referenceType} #
+                              {entry.referenceId || entry.transactionId}
+                            </p>
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <p
+                              className={`text-sm font-bold tabular-nums ${
+                                isCredit ? 'text-[#059669]' : 'text-[#1D1D1F]'
+                              }`}
+                            >
+                              {isCredit ? '+' : '−'}
+                              {entry.formattedAmount}
+                            </p>
+                            <p className="text-[11px] text-[#6E6E73] font-mono mt-0.5">
+                              {entry.type}
+                            </p>
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
                 )}
               </div>
@@ -849,14 +1219,14 @@ export default function CustomerDashboard() {
           {/* ─── 4. ACCOUNT DETAILS ───────────────────────────────────────────── */}
           {activeNav === 'account_details' && (
             <div className="space-y-6">
-              {/* Primary Wallet & Customer Info */}
-              <div className="panel p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E7EB] pb-4">
+              {/* Primary Wallet & Customer Info (Apple.com Style) */}
+              <div className="bg-white rounded-[24px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/[0.06] pb-4">
                   <div>
-                    <h2 className="text-xl font-bold text-[#111827]">
+                    <h2 className="text-xl font-bold tracking-tight text-[#1D1D1F]">
                       OrbitPay Digital Account Summary
                     </h2>
-                    <p className="text-sm text-[#6B7280]">
+                    <p className="text-sm text-[#6E6E73] mt-0.5">
                       Verified identity, settlement wallet ID, and transaction limits.
                     </p>
                   </div>
@@ -864,57 +1234,75 @@ export default function CustomerDashboard() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                    <p className="section-label">Account Holder</p>
-                    <p className="text-base font-bold text-[#111827] mt-1">
+                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                      Account Holder
+                    </p>
+                    <p className="text-base font-bold text-[#1D1D1F] mt-1">
                       {profile?.displayName}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                    <p className="section-label">Registered Email</p>
-                    <p className="text-base font-medium text-[#111827] mt-1">
+                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                      Registered Email
+                    </p>
+                    <p className="text-base font-medium text-[#1D1D1F] mt-1">
                       {profile?.email}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                    <p className="section-label">Linked Mobile Number</p>
-                    <p className="text-base font-semibold text-[#111827] mt-1">
+                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                      Linked Mobile Number
+                    </p>
+                    <p className="text-base font-semibold text-[#1D1D1F] mt-1">
                       {profile?.phoneNumber || upiProfile?.phoneNumber || 'Not linked yet'}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                    <p className="section-label">OrbitPay Payment ID</p>
-                    <p className="text-base font-semibold text-[#1C48F2] mt-1">
+                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                      OrbitPay Payment ID
+                    </p>
+                    <p className="text-base font-mono font-semibold text-[#0071E3] mt-1">
                       {profile?.paymentId}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                    <p className="section-label">Active UPI ID</p>
-                    <p className="text-base font-semibold text-[#059669] mt-1">
+                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                      Active UPI ID
+                    </p>
+                    <p className="text-base font-mono font-semibold text-[#1D1D1F] mt-1">
                       {upiProfile?.upiId || 'Not created yet'}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                    <p className="section-label">Available Wallet Balance</p>
-                    <p className="text-xl font-bold text-[#111827] mt-1 tabular-nums">
+                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                      Available Wallet Balance
+                    </p>
+                    <p className="text-xl font-bold text-[#1D1D1F] mt-1 tabular-nums">
                       {wallet?.formattedBalance || '₹0.00'}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                    <p className="section-label">Per-Transaction Limit</p>
-                    <p className="text-base font-semibold text-[#111827] mt-1 tabular-nums">
+                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                      Per-Transaction Limit
+                    </p>
+                    <p className="text-base font-semibold text-[#1D1D1F] mt-1 tabular-nums">
                       ₹{((wallet?.perTxnLimitMinor || 0) / 100).toLocaleString('en-IN')}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                    <p className="section-label">Daily Settlement Limit</p>
-                    <p className="text-base font-semibold text-[#111827] mt-1 tabular-nums">
+                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                      Daily Settlement Limit
+                    </p>
+                    <p className="text-base font-semibold text-[#1D1D1F] mt-1 tabular-nums">
                       ₹{((wallet?.dailyLimitMinor || 0) / 100).toLocaleString('en-IN')}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                    <p className="section-label">Transaction PIN Status</p>
-                    <p className="text-base font-semibold text-[#111827] mt-1">
+                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                      Transaction PIN Status
+                    </p>
+                    <p className="text-base font-semibold text-[#1D1D1F] mt-1">
                       {profile?.pinSet ? 'Configured' : 'Not Set'}
                     </p>
                   </div>
@@ -922,28 +1310,32 @@ export default function CustomerDashboard() {
               </div>
 
               {/* Linked Bank Accounts & Submitted KYC Details */}
-              <div className="panel overflow-hidden">
-                <div className="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB] flex items-center justify-between">
-                  <p className="section-label">Bank Accounts & Submitted KYC Records</p>
-                  <span className="text-xs text-[#6B7280]">{myRequests.length} record(s)</span>
+              <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
+                <div className="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6E6E73]">
+                    Bank Accounts &amp; Submitted KYC Records
+                  </p>
+                  <span className="text-xs font-medium text-[#6E6E73]">
+                    {myRequests.length} record(s)
+                  </span>
                 </div>
 
                 {myRequests.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-[#6B7280]">
+                  <div className="p-8 text-center text-sm text-[#6E6E73]">
                     No bank account applications found. Visit Home to open an account with a partner bank.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#E5E7EB]">
+                  <div className="divide-y divide-black/[0.06]">
                     {myRequests.map((req) => (
                       <div key={req.id} className="p-6 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex flex-wrap items-center gap-3">
-                            <h3 className="text-lg font-bold text-[#111827]">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <h3 className="text-lg font-bold text-[#1D1D1F]">
                               {req.bankName}
                             </h3>
                             <StatusTag status={req.status} />
                             {req.accountNumber && (
-                              <span className="rounded-full bg-[#EFF6FF] text-[#1C48F2] border border-[#BFDBFE] px-3 py-1 text-xs font-semibold">
+                              <span className="rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-xs font-mono font-semibold">
                                 A/C {req.accountNumber}
                               </span>
                             )}
@@ -953,13 +1345,22 @@ export default function CustomerDashboard() {
                             onClick={() =>
                               setExpandedRequest(expandedRequest === req.id ? null : req.id)
                             }
-                            className="btn-secondary text-xs py-1.5 px-3"
+                            className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
                           >
-                            {expandedRequest === req.id ? 'Hide KYC Fields' : 'View KYC Fields'}
+                            <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                              {expandedRequest === req.id ? (
+                                <EyeOff size={11} strokeWidth={2.2} />
+                              ) : (
+                                <Eye size={11} strokeWidth={2.2} />
+                              )}
+                            </span>
+                            <span>
+                              {expandedRequest === req.id ? 'Hide KYC Fields' : 'View KYC Fields'}
+                            </span>
                           </button>
                         </div>
 
-                        <p className="text-xs text-[#6B7280]">
+                        <p className="text-xs text-[#6E6E73]">
                           Submitted on {formatDateTime(req.createdAt)}
                           {req.reviewedAt ? ` • Reviewed on ${formatDateTime(req.reviewedAt)}` : ''}
                         </p>
@@ -972,17 +1373,19 @@ export default function CustomerDashboard() {
                               return (
                                 <div
                                   key={key}
-                                  className="p-3.5 rounded-lg bg-[#F9FAFB] border border-[#E5E7EB]"
+                                  className="p-3.5 rounded-2xl bg-[#F5F5F7]"
                                 >
-                                  <p className="section-label">{key.replace(/_/g, ' ')}</p>
+                                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                                    {key.replace(/_/g, ' ')}
+                                  </p>
                                   {isImg ? (
                                     <img
                                       src={val}
                                       alt={key}
-                                      className="mt-2 h-24 w-36 object-cover rounded-lg border border-[#E5E7EB]"
+                                      className="mt-2 h-24 w-36 object-cover rounded-xl border border-black/[0.06]"
                                     />
                                   ) : (
-                                    <p className="text-sm font-medium text-[#111827] mt-1 break-words">
+                                    <p className="text-sm font-medium text-[#1D1D1F] mt-1 break-words">
                                       {String(val || '—')}
                                     </p>
                                   )}
@@ -1177,21 +1580,26 @@ export default function CustomerDashboard() {
         </main>
       </div>
 
-      {/* ─── APPLY FOR BANK ACCOUNT MODAL ──────────────────────────────────── */}
+      {/* ─── APPLY FOR BANK ACCOUNT MODAL (APPLE.COM STYLE) ─────────────────── */}
       {selectedBank && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-[#E5E7EB] shadow-2xl">
-            <div className="px-6 py-4 bg-[#02070B] text-white flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white rounded-[28px] max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-black/[0.06] shadow-[0_24px_60px_rgba(0,0,0,0.18)]">
+            <div className="px-6 py-5 border-b border-black/[0.06] flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold">Open Account — {selectedBank.bankName}</h2>
-                <p className="text-xs text-white/75">{selectedBank.address}</p>
+                <h2 className="text-lg font-bold tracking-tight text-[#1D1D1F]">
+                  Open Account — {selectedBank.bankName}
+                </h2>
+                <p className="text-xs text-[#6E6E73] mt-0.5">{selectedBank.address}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedBank(null)}
-                className="p-1.5 rounded-full hover:bg-white/10"
+                className="w-8 h-8 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] flex items-center justify-center transition-colors"
+                aria-label="Close"
               >
-                <X size={18} />
+                <span className="w-5 h-5 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                  <X size={11} strokeWidth={2.2} />
+                </span>
               </button>
             </div>
 
@@ -1301,25 +1709,27 @@ export default function CustomerDashboard() {
                 )
               })}
 
-              <div className="pt-3 flex items-center justify-end gap-3 border-t border-[#E5E7EB]">
+              <div className="pt-4 flex items-center justify-end gap-2.5 border-t border-black/[0.06]">
                 <button
                   type="button"
                   onClick={() => setSelectedBank(null)}
-                  className="btn-secondary"
+                  className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold py-2.5 px-5 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submittingApp}
-                  className="btn-primary px-6 font-semibold"
+                  className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-xs font-semibold py-2 px-5 inline-flex items-center gap-2 transition-colors"
                 >
                   {submittingApp ? (
-                    <Spinner size={16} color="white" />
+                    <Spinner size={15} color="white" />
                   ) : (
                     <>
                       <span>Submit KYC Application</span>
-                      <Send size={14} />
+                      <span className="w-5 h-5 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
+                        <Send size={10} strokeWidth={2.2} />
+                      </span>
                     </>
                   )}
                 </button>

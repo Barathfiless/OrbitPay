@@ -90,7 +90,7 @@ function formatTimeAgo(isoString) {
   })
 }
 
-export default function NotificationBell() {
+export default function NotificationBell({ appleLight = false }) {
   const { user } = useAuth()
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState([])
@@ -211,15 +211,24 @@ export default function NotificationBell() {
         onClick={handleToggle}
         aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
         aria-expanded={open}
-        className={`relative h-10 w-10 rounded-full border flex items-center justify-center transition-colors ${
-          open
-            ? 'bg-white/15 border-[#0FA89A] text-white'
-            : 'bg-white/[0.06] border-white/15 text-white/85 hover:text-white hover:bg-white/[0.12]'
-        }`}
+        className={`relative ${
+          appleLight
+            ? 'h-9 w-9 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] border-[1.5px] border-[#1D1D1F]/70'
+            : `h-10 w-10 rounded-full border ${
+                open
+                  ? 'bg-white/15 border-[#0FA89A] text-white'
+                  : 'bg-white/[0.06] border-white/15 text-white/85 hover:text-white hover:bg-white/[0.12]'
+              }`
+        } flex items-center justify-center transition-colors`}
       >
-        <Bell size={18} />
+        <Bell size={appleLight ? 15 : 18} strokeWidth={appleLight ? 2.1 : 2} />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-[#0FA89A] text-white text-[11px] font-bold flex items-center justify-center border-2 border-[#02070B] leading-none">
+          <span
+            className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-white text-[10px] font-bold flex items-center justify-center border-2 leading-none ${appleLight
+              ? 'bg-[#0071E3] border-white'
+              : 'bg-[#0FA89A] border-[#02070B]'
+              }`}
+          >
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -301,11 +310,10 @@ export default function NotificationBell() {
                     key={item.id}
                     type="button"
                     onClick={() => handleMarkRead(item)}
-                    className={`w-full text-left px-4 py-3.5 transition-colors flex items-start gap-3 ${
-                      item.read
-                        ? 'bg-white hover:bg-[#F9FAFB]'
-                        : 'bg-[#F4F7FF] hover:bg-[#EEF2FF]'
-                    }`}
+                    className={`w-full text-left px-4 py-3.5 transition-colors flex items-start gap-3 ${item.read
+                      ? 'bg-white hover:bg-[#F9FAFB]'
+                      : 'bg-[#F4F7FF] hover:bg-[#EEF2FF]'
+                      }`}
                   >
                     <div
                       className={`mt-0.5 w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${meta.badgeClass}`}
@@ -322,11 +330,10 @@ export default function NotificationBell() {
                         </span>
                       </div>
                       <p
-                        className={`text-sm leading-snug ${
-                          item.read
-                            ? 'text-[#374151] font-normal'
-                            : 'text-[#111827] font-medium'
-                        }`}
+                        className={`text-sm leading-snug ${item.read
+                          ? 'text-[#374151] font-normal'
+                          : 'text-[#111827] font-medium'
+                          }`}
                       >
                         {item.message}
                       </p>
