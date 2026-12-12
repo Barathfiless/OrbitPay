@@ -54,11 +54,15 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
+    const wantsRegister = searchParams.get('mode') === 'register'
     if (queryRole && ROLES.some((r) => r.id === queryRole)) {
       setSelectedRole(queryRole)
       if (queryRole === 'ADMIN') setAuthMode('login')
+      else if (wantsRegister) setAuthMode('register')
+    } else if (wantsRegister) {
+      setAuthMode('register')
     }
-  }, [queryRole])
+  }, [queryRole, searchParams])
 
   const activeRole = ROLES.find((r) => r.id === selectedRole) || ROLES[0]
 

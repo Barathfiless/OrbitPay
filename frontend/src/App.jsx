@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { useAuth } from './store/authStore.jsx'
+import LandingPage from './pages/LandingPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import CustomerDashboard from './pages/CustomerDashboard.jsx'
 import BankManagementDashboard from './pages/BankManagementDashboard.jsx'
@@ -90,7 +91,7 @@ export default function App() {
             </RoleProtectedRoute>
           }
         />
-        <Route path="/" element={<RoleRedirect />} />
+        <Route path="/" element={<LandingPage />} />
         <Route path="*" element={<RoleRedirect />} />
       </Routes>
     </BrowserRouter>
