@@ -21,11 +21,13 @@ import {
   X,
   RefreshCw,
   ArrowRight,
+  ChevronDown,
   Lock,
   Upload,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import QrCodeSvg from './QrCodeSvg.jsx'
+import BankLogoBadge from './BankLogoBadge.jsx'
 import Spinner from './Spinner.jsx'
 import {
   getMyUpiProfile,
@@ -90,6 +92,87 @@ function avatarTone(name) {
   let sum = 0
   for (let i = 0; i < (name || '').length; i++) sum += name.charCodeAt(i)
   return AVATAR_TONES[sum % AVATAR_TONES.length]
+}
+
+function UpiBankSelectList({ banks, selectedBankId, onSelect }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [])
+
+  const selected = banks.find((b) => b.bankId === selectedBankId) || null
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className={`w-full rounded-xl bg-[#F5F5F7] border px-4 py-2.5 text-sm text-[#1D1D1F] flex items-center justify-between gap-3 transition-colors ${
+          open ? 'bg-white border-[#0071E3]' : 'border-transparent hover:bg-[#ECECEE]'
+        }`}
+      >
+        {selected ? (
+          <span className="flex items-center gap-2.5 min-w-0">
+            <BankLogoBadge bankName={selected.bankName} size={26} />
+            <span className="font-semibold text-[#1D1D1F] truncate">{selected.bankName}</span>
+          </span>
+        ) : (
+          <span className="text-[#6E6E73]">Select the bank</span>
+        )}
+        <ChevronDown
+          size={16}
+          className={`text-[#6E6E73] flex-shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 right-0 mt-1.5 z-40 rounded-2xl bg-white shadow-[0_12px_36px_rgba(0,0,0,0.12)] border border-black/[0.06] p-1.5 space-y-0.5 max-h-64 overflow-y-auto">
+          {banks.map((bank) => {
+            const active = bank.bankId === selectedBankId
+            return (
+              <button
+                key={bank.bankId}
+                type="button"
+                onClick={() => {
+                  onSelect(bank.bankId)
+                  setOpen(false)
+                }}
+                className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
+                  active
+                    ? 'bg-[#0071E3] text-white'
+                    : 'text-[#1D1D1F] hover:bg-[#F5F5F7]'
+                }`}
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <BankLogoBadge bankName={bank.bankName} size={32} />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold truncate">{bank.bankName}</span>
+                    <span
+                      className={`block text-xs truncate ${
+                        active ? 'text-white/80' : 'text-[#6E6E73]'
+                      }`}
+                    >
+                      {bank.organizationEmail}
+                    </span>
+                  </span>
+                </span>
+                {active && <Check size={15} strokeWidth={2.5} className="flex-shrink-0" />}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
 }
 
 export default function GpayUpiView({
@@ -523,23 +606,19 @@ export default function GpayUpiView({
   // ─── 1ST-TIME UPI CREATOR / RE-LINK FLOW (APPLE.COM STYLE) ─────────────────
   if (!upiProfile || showSetup) {
     return (
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="bg-white rounded-[24px] p-6 sm:p-8 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-6">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-black/[0.06] pb-5">
+      <div className="max-w-xl mx-auto">
+        <div className="bg-white rounded-[28px] p-6 sm:p-8 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.05] space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-black/[0.06] pb-4">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full bg-[#ECECEE] text-[#1D1D1F] pl-1.5 pr-3.5 py-1 text-xs font-semibold">
                 <span className="w-5 h-5 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
                   <Smartphone size={11} strokeWidth={2.1} />
                 </span>
-                <span>First-Time UPI Setup</span>
+                <span>UPI Setup</span>
               </span>
-              <h2 className="text-2xl font-bold tracking-tight text-[#1D1D1F] mt-3">
-                {upiProfile ? 'Switch Linked Bank & Regenerate UPI ID' : 'Create Your OrbitPay UPI ID'}
+              <h2 className="text-2xl font-bold tracking-tight text-[#1D1D1F] mt-2.5">
+                {upiProfile ? 'Switch Linked Bank' : 'Create Your OrbitPay UPI ID'}
               </h2>
-              <p className="text-sm text-[#6E6E73] mt-1">
-                Enter your registered phone number and choose your bank. OrbitPay checks that both your
-                phone number and an approved bank account are linked before activating UPI and generating your QR code.
-              </p>
             </div>
             {upiProfile && (
               <button
@@ -552,18 +631,18 @@ export default function GpayUpiView({
             )}
           </div>
 
-          <form onSubmit={handleActivateUpi} className="space-y-6">
+          <form onSubmit={handleActivateUpi} className="space-y-5">
             {/* Step 1: Phone Number */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-semibold text-[#6E6E73]">
-                  1. Mobile Number Linked with Bank
+                <label className="text-xs font-medium text-[#6E6E73]">
+                  Mobile Number Linked with Bank
                 </label>
                 {onOpenSettings && (
                   <button
                     type="button"
                     onClick={onOpenSettings}
-                    className="text-xs font-semibold text-[#0071E3] hover:underline"
+                    className="text-xs font-medium text-[#0071E3] hover:underline"
                   >
                     Manage Mobile in Settings
                   </button>
@@ -576,22 +655,19 @@ export default function GpayUpiView({
                 />
                 <input
                   type="tel"
-                  className="input-field pl-10 bg-[#F5F5F7] border-transparent focus:bg-white rounded-xl"
-                  placeholder="Enter the mobile number submitted in your bank KYC"
+                  className="w-full rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none pl-10 pr-4 py-2.5 text-sm text-[#1D1D1F] transition-colors"
+                  placeholder="Enter registered mobile number"
                   value={phoneInput}
                   onChange={(e) => setPhoneInput(e.target.value)}
                 />
               </div>
-              <p className="text-xs text-[#6E6E73]">
-                Must match the phone number registered with your selected bank account.
-              </p>
             </div>
 
-            {/* Step 2: Select Existing Bank */}
-            <div className="space-y-3">
+            {/* Step 2: Select Bank Dropdown List with Bank Logo */}
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-[#6E6E73]">
-                  2. Select Existing Partner Bank
+                <label className="text-xs font-medium text-[#6E6E73]">
+                  Select Bank
                 </label>
                 <span className="text-xs text-[#6E6E73]">
                   {upiBanks.length} bank{upiBanks.length === 1 ? '' : 's'} available
@@ -599,112 +675,19 @@ export default function GpayUpiView({
               </div>
 
               {upiBanks.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-[#F5F5F7] text-center space-y-2">
-                  <p className="text-sm font-medium text-[#1D1D1F]">
-                    No approved banks are currently listed on the network.
-                  </p>
-                  <p className="text-xs text-[#6E6E73]">
-                    Ask Bank Management to submit an institution and Super Admin to approve it.
-                  </p>
+                <div className="p-5 rounded-2xl bg-[#F5F5F7] text-center text-sm text-[#6E6E73]">
+                  No approved banks available yet.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {upiBanks.map((bank) => {
-                    const isSelected = selectedBankId === bank.bankId
-                    return (
-                      <button
-                        key={bank.bankId}
-                        type="button"
-                        onClick={() => setSelectedBankId(bank.bankId)}
-                        className={`text-left p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3 ${
-                          isSelected
-                            ? 'border-[#0071E3] bg-[#F5F5F7] ring-2 ring-[#0071E3]/15'
-                            : 'border-black/[0.06] bg-white hover:bg-[#F5F5F7]/60'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div
-                              className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                                isSelected
-                                  ? 'bg-[#0071E3] text-white'
-                                  : 'bg-[#ECECEE] text-[#1D1D1F]'
-                              }`}
-                            >
-                              <span
-                                className={`w-7 h-7 rounded-full border-[1.5px] flex items-center justify-center ${
-                                  isSelected ? 'border-white/85' : 'border-[#1D1D1F]/75'
-                                }`}
-                              >
-                                <Landmark size={14} strokeWidth={2.1} />
-                              </span>
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-base font-bold text-[#1D1D1F] truncate">
-                                {bank.bankName}
-                              </p>
-                              <p className="text-xs text-[#6E6E73] truncate">
-                                {bank.organizationEmail}
-                              </p>
-                            </div>
-                          </div>
-                          {isSelected && (
-                            <CheckCircle2 size={18} className="text-[#0071E3] flex-shrink-0" />
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/[0.06]">
-                          {bank.accountApproved ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-xs font-semibold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                              Account Approved
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-xs font-semibold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
-                              No approved account
-                            </span>
-                          )}
-
-                          {bank.accountApproved && (
-                            <span className="text-xs font-mono text-[#6E6E73]">
-                              {bank.hasLinkedPhone
-                                ? `Phone: ${bank.linkedPhoneMasked}`
-                                : 'No phone linked'}
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
+                <UpiBankSelectList
+                  banks={upiBanks}
+                  selectedBankId={selectedBankId}
+                  onSelect={setSelectedBankId}
+                />
               )}
             </div>
 
-            {selectedBankId &&
-              upiBanks.find((b) => b.bankId === selectedBankId && !b.accountApproved) && (
-                <div className="p-4 rounded-2xl bg-[#F5F5F7] flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-[#1D1D1F]">
-                    You do not have an approved bank account at this bank yet. Verification will require
-                    an approved account linked to your phone number.
-                  </p>
-                  {onOpenBankDirectory && (
-                    <button
-                      type="button"
-                      onClick={onOpenBankDirectory}
-                      className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold py-1.5 px-3.5 transition-colors"
-                    >
-                      Apply in Home
-                    </button>
-                  )}
-                </div>
-              )}
-
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs text-[#6E6E73]">
-                <ShieldCheck size={16} className="text-[#1D1D1F]" />
-                <span>Verifies bank account &amp; phone link before issuing UPI ID and QR code</span>
-              </div>
+            <div className="pt-2 flex justify-end">
               <button
                 type="submit"
                 disabled={activating || upiBanks.length === 0}

@@ -16,31 +16,34 @@ import {
 } from 'lucide-react'
 import BankLogoBadge from './BankLogoBadge.jsx'
 
-const ADMIN_CARD = 'ios-liquid-card rounded-2xl'
+const ADMIN_CARD = 'bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04]'
 
 function StatusTag({ status }) {
-  const isGreen = status === 'APPROVED' || status === 'ACTIVE' || status === 'LIVE'
-  const isRed = status === 'REJECTED' || status === 'TERMINATED' || status === 'CLOSED'
-  const isBlue = status === 'FROZEN'
+  const raw = String(status || '').replace(/_/g, ' ').trim()
+  const s = raw.toUpperCase()
+  const label = raw ? raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase() : ''
+  const isGreen = s === 'APPROVED' || s === 'ACTIVE' || s === 'LIVE'
+  const isRed = s === 'REJECTED' || s === 'TERMINATED' || s === 'CLOSED'
+  const isBlue = s === 'FROZEN'
   const styles = isGreen
-    ? 'bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]'
+    ? 'bg-[#ECFDF5] text-[#047857]'
     : isRed
-      ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
+      ? 'bg-[#FEF2F2] text-[#DC2626]'
       : isBlue
-        ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
-        : 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
+        ? 'bg-[#EFF6FF] text-[#0071E3]'
+        : 'bg-[#FFFBEB] text-[#B45309]'
   const dotColor = isGreen
-    ? 'bg-[#059669]'
+    ? 'bg-[#10B981]'
     : isRed
-      ? 'bg-[#DC2626]'
+      ? 'bg-[#EF4444]'
       : isBlue
-        ? 'bg-[#1D4ED8]'
-        : 'bg-[#D97706]'
+        ? 'bg-[#0071E3]'
+        : 'bg-[#F59E0B]'
 
   return (
-    <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase px-2.5 py-0.5 rounded-full border whitespace-nowrap ${styles}`}>
+    <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full whitespace-nowrap ${styles}`}>
       <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
-      <span>{String(status || '').replace('_', ' ')}</span>
+      <span>{label}</span>
     </span>
   )
 }
@@ -153,8 +156,8 @@ export function AdminApprovalsView({
               onClick={() => setApprovalStatusFilter(f.value)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 approvalStatusFilter === f.value
-                  ? 'bg-[#0B1221] text-white'
-                  : 'bg-white text-[#475569] border border-[#E2E8F0] hover:bg-[#F8FAFC]'
+                  ? 'bg-[#1D1D1F] text-white shadow-sm'
+                  : 'bg-[#ECECEE] text-[#1D1D1F]/80 hover:bg-[#E2E2E7]'
               }`}
             >
               {f.label}
@@ -164,10 +167,10 @@ export function AdminApprovalsView({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-56">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6E6E73]" />
             <input
               type="text"
-              className="w-full rounded-full bg-white border border-[#E2E8F0] pl-8 pr-3 py-1.5 text-xs text-[#111827] placeholder-[#94A3B8] focus:outline-none focus:border-[#0B1221]"
+              className="w-full rounded-full bg-[#ECECEE] border border-transparent pl-8 pr-3 py-1.5 text-xs text-[#1D1D1F] placeholder-[#6E6E73] focus:bg-white focus:border-[#0071E3] focus:outline-none transition-colors"
               placeholder="Filter by bank, manager, email..."
               value={approvalSearch}
               onChange={(e) => setApprovalSearch(e.target.value)}
@@ -178,7 +181,7 @@ export function AdminApprovalsView({
             type="button"
             disabled={pendingSelected.length === 0 || busyActionId === 'bulk-approve-banks'}
             onClick={() => handleBulkApproveSubmissions(pendingSelected)}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#059669] hover:text-[#059669] disabled:opacity-45 text-[#475569] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1.5 transition-colors"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#059669] hover:text-[#059669] disabled:opacity-45 text-[#475569] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1.5 transition-colors"
           >
             <CheckCircle2 size={13} />
             <span>Approve Selected ({pendingSelected.length})</span>
@@ -190,7 +193,7 @@ export function AdminApprovalsView({
               setRejectTargets(pendingSelected)
               setRejectionReason('')
             }}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] disabled:opacity-45 text-[#475569] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1.5 transition-colors"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#DC2626] hover:text-[#DC2626] disabled:opacity-45 text-[#475569] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1.5 transition-colors"
           >
             <XCircle size={13} />
             <span>Reject Selected ({pendingSelected.length})</span>
@@ -206,7 +209,7 @@ export function AdminApprovalsView({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className="bg-[#F8FAFC] border-b border-[#EAECEF] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              <thead className="bg-[#F5F5F7]/70 border-b border-black/[0.06] text-xs font-semibold text-[#6E6E73]">
                 <tr>
                   <th className="py-3 px-4 w-24">
                     <label className="inline-flex items-center gap-2 cursor-pointer select-none">
@@ -298,7 +301,7 @@ export function AdminApprovalsView({
                             onClick={() =>
                               setPreviewImage({ title: `${b.bankName} — Location Proof`, src: b.locationImageProof })
                             }
-                            className="rounded-lg bg-white border border-[#E2E8F0] hover:border-[#0B1221] text-[#334155] px-2.5 py-1 text-[11px] font-semibold inline-flex items-center gap-1"
+                            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#0B1221] text-[#334155] px-2.5 py-1 text-[11px] font-semibold inline-flex items-center gap-1"
                           >
                             <Eye size={12} />
                             <span>Inspect</span>
@@ -436,8 +439,8 @@ export function AdminRegisteredBanksView({
               onClick={() => setRegBankFilter(f.id)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 regBankFilter === f.id
-                  ? 'bg-[#0B1221] text-white'
-                  : 'bg-white text-[#475569] border border-[#E2E8F0] hover:bg-[#F8FAFC]'
+                  ? 'bg-[#1D1D1F] text-white shadow-sm'
+                  : 'bg-[#ECECEE] text-[#1D1D1F]/80 hover:bg-[#E2E2E7]'
               }`}
             >
               {f.label}
@@ -447,10 +450,10 @@ export function AdminRegisteredBanksView({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-48">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6E6E73]" />
             <input
               type="text"
-              className="w-full rounded-full bg-white border border-[#E2E8F0] pl-8 pr-3 py-1.5 text-xs text-[#111827] placeholder-[#94A3B8] focus:outline-none focus:border-[#0B1221]"
+              className="w-full rounded-full bg-[#ECECEE] border border-transparent pl-8 pr-3 py-1.5 text-xs text-[#1D1D1F] placeholder-[#6E6E73] focus:bg-white focus:border-[#0071E3] focus:outline-none transition-colors"
               placeholder="Search registered banks..."
               value={regBankSearch}
               onChange={(e) => setRegBankSearch(e.target.value)}
@@ -461,7 +464,7 @@ export function AdminRegisteredBanksView({
             type="button"
             disabled={selectedBanks.length !== 1}
             onClick={() => selectedBanks.length === 1 && setDetailBank(selectedBanks[0])}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#0B1221] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#0B1221] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
           >
             <Eye size={13} />
             <span>View Details</span>
@@ -470,7 +473,7 @@ export function AdminRegisteredBanksView({
             type="button"
             disabled={activeSelected.length === 0 || busyActionId === 'bulk-pause'}
             onClick={() => handleToggleServerPause(activeSelected)}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#D97706] hover:text-[#D97706] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#D97706] hover:text-[#D97706] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
           >
             {allSelectedPaused ? <PlayCircle size={13} /> : <PauseCircle size={13} />}
             <span>{allSelectedPaused ? 'Resume Server' : 'Pause Server'}</span>
@@ -479,7 +482,7 @@ export function AdminRegisteredBanksView({
             type="button"
             disabled={activeSelected.length === 0 || busyActionId === 'bulk-terminate'}
             onClick={() => handleTerminateBank(activeSelected)}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#DC2626] hover:text-[#DC2626] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
           >
             <Ban size={13} />
             <span>Terminate</span>
@@ -488,7 +491,7 @@ export function AdminRegisteredBanksView({
             type="button"
             disabled={terminatedSelected.length === 0 || busyActionId === 'bulk-unterm-bank'}
             onClick={() => handleUnterminateBank(terminatedSelected)}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#059669] hover:text-[#059669] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#059669] hover:text-[#059669] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
           >
             <RotateCcw size={13} />
             <span>Unterminate</span>
@@ -497,7 +500,7 @@ export function AdminRegisteredBanksView({
             type="button"
             disabled={terminatedSelected.length === 0 || busyActionId === 'bulk-delete-bank'}
             onClick={() => handleDeleteBank(terminatedSelected)}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#DC2626] hover:text-[#DC2626] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
             title="Delete only works when bank is terminated"
           >
             <Trash2 size={13} />
@@ -514,7 +517,7 @@ export function AdminRegisteredBanksView({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className="bg-[#F8FAFC] border-b border-[#EAECEF] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              <thead className="bg-[#F5F5F7]/70 border-b border-black/[0.06] text-xs font-semibold text-[#6E6E73]">
                 <tr>
                   <th className="py-3 px-4 w-24">
                     <label className="inline-flex items-center gap-2 cursor-pointer select-none">
@@ -586,7 +589,7 @@ export function AdminRegisteredBanksView({
                           <button
                             type="button"
                             onClick={() => setDetailBank(bank)}
-                            className="rounded-lg bg-white border border-[#E2E8F0] hover:border-[#0B1221] text-[#334155] px-2.5 py-1 text-[11px] font-semibold inline-flex items-center gap-1"
+                            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#0B1221] text-[#334155] px-2.5 py-1 text-[11px] font-semibold inline-flex items-center gap-1"
                           >
                             <Eye size={12} />
                             <span>Details</span>
@@ -750,15 +753,15 @@ export function AdminCustomersView({
               onClick={() => setCustStatusFilter(f.id)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 custStatusFilter === f.id
-                  ? 'bg-[#0B1221] text-white'
-                  : 'bg-white text-[#475569] border border-[#E2E8F0] hover:bg-[#F8FAFC]'
+                  ? 'bg-[#1D1D1F] text-white shadow-sm'
+                  : 'bg-[#ECECEE] text-[#1D1D1F]/80 hover:bg-[#E2E2E7]'
               }`}
             >
               {f.label}
             </button>
           ))}
           <select
-            className="rounded-full bg-white border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#475569] focus:outline-none focus:border-[#0B1221]"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] px-3 py-1.5 text-xs font-semibold text-[#475569] focus:outline-none focus:border-[#0B1221]"
             value={custBankFilter}
             onChange={(e) => setCustBankFilter(e.target.value)}
           >
@@ -772,10 +775,10 @@ export function AdminCustomersView({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-48">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6E6E73]" />
             <input
               type="text"
-              className="w-full rounded-full bg-white border border-[#E2E8F0] pl-8 pr-3 py-1.5 text-xs text-[#111827] placeholder-[#94A3B8] focus:outline-none focus:border-[#0B1221]"
+              className="w-full rounded-full bg-[#ECECEE] border border-transparent pl-8 pr-3 py-1.5 text-xs text-[#1D1D1F] placeholder-[#6E6E73] focus:bg-white focus:border-[#0071E3] focus:outline-none transition-colors"
               placeholder="Search name, email, UPI..."
               value={custSearch}
               onChange={(e) => setCustSearch(e.target.value)}
@@ -790,7 +793,7 @@ export function AdminCustomersView({
               setFreezeReason('')
               setFreezeDays('')
             }}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#1D4ED8] hover:text-[#1D4ED8] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#1D4ED8] hover:text-[#1D4ED8] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
           >
             <Snowflake size={13} />
             <span>Freeze</span>
@@ -799,7 +802,7 @@ export function AdminCustomersView({
             type="button"
             disabled={unfreezableSelected.length === 0 || busyActionId === 'bulk-unfreeze'}
             onClick={() => handleUnfreeze(unfreezableSelected)}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#059669] hover:text-[#059669] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#059669] hover:text-[#059669] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
           >
             <Unlock size={13} />
             <span>Unfreeze</span>
@@ -808,7 +811,7 @@ export function AdminCustomersView({
             type="button"
             disabled={terminableSelected.length === 0 || busyActionId === 'bulk-term-cust'}
             onClick={() => handleTerminateCustomer(terminableSelected)}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#DC2626] hover:text-[#DC2626] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
           >
             <Ban size={13} />
             <span>Terminate</span>
@@ -817,7 +820,7 @@ export function AdminCustomersView({
             type="button"
             disabled={terminatedCustSelected.length === 0 || busyActionId === 'bulk-unterm-cust'}
             onClick={() => handleUnterminateCustomer(terminatedCustSelected)}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#059669] hover:text-[#059669] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#059669] hover:text-[#059669] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
           >
             <RotateCcw size={13} />
             <span>Unterminate</span>
@@ -826,7 +829,7 @@ export function AdminCustomersView({
             type="button"
             disabled={terminatedCustSelected.length === 0 || busyActionId === 'bulk-delete-cust'}
             onClick={() => handleDeleteCustomer(terminatedCustSelected)}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#DC2626] hover:text-[#DC2626] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
             title="Delete only works when customer account is terminated"
           >
             <Trash2 size={13} />
@@ -843,7 +846,7 @@ export function AdminCustomersView({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className="bg-[#F8FAFC] border-b border-[#EAECEF] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              <thead className="bg-[#F5F5F7]/70 border-b border-black/[0.06] text-xs font-semibold text-[#6E6E73]">
                 <tr>
                   <th className="py-3 px-4 w-24">
                     <label className="inline-flex items-center gap-2 cursor-pointer select-none">
@@ -1075,15 +1078,15 @@ export function AdminFrozenView({
               onClick={() => setFrozenTypeFilter(f.id)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 frozenTypeFilter === f.id
-                  ? 'bg-[#0B1221] text-white'
-                  : 'bg-white text-[#475569] border border-[#E2E8F0] hover:bg-[#F8FAFC]'
+                  ? 'bg-[#1D1D1F] text-white shadow-sm'
+                  : 'bg-[#ECECEE] text-[#1D1D1F]/80 hover:bg-[#E2E2E7]'
               }`}
             >
               {f.label}
             </button>
           ))}
           <select
-            className="rounded-full bg-white border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#475569] focus:outline-none focus:border-[#0B1221]"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] px-3 py-1.5 text-xs font-semibold text-[#475569] focus:outline-none focus:border-[#0B1221]"
             value={frozenBankFilter}
             onChange={(e) => setFrozenBankFilter(e.target.value)}
           >
@@ -1096,10 +1099,10 @@ export function AdminFrozenView({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-48">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6E6E73]" />
             <input
               type="text"
-              className="w-full rounded-full bg-white border border-[#E2E8F0] pl-8 pr-3 py-1.5 text-xs text-[#111827] placeholder-[#94A3B8] focus:outline-none focus:border-[#0B1221]"
+              className="w-full rounded-full bg-[#ECECEE] border border-transparent pl-8 pr-3 py-1.5 text-xs text-[#1D1D1F] placeholder-[#6E6E73] focus:bg-white focus:border-[#0071E3] focus:outline-none transition-colors"
               placeholder="Search frozen accounts..."
               value={frozenSearch}
               onChange={(e) => setFrozenSearch(e.target.value)}
@@ -1109,14 +1112,14 @@ export function AdminFrozenView({
           <button
             type="button"
             onClick={() => setActiveNav('settings')}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#0B1221] text-[#334155] text-xs font-semibold py-1.5 px-3"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#0B1221] text-[#334155] text-xs font-semibold py-1.5 px-3"
           >
             Auto Rule Settings
           </button>
           <button
             type="button"
             onClick={() => setActiveNav('customers')}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-[#334155] text-xs font-semibold py-1.5 px-3"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-[#334155] text-xs font-semibold py-1.5 px-3"
           >
             Manual Freeze
           </button>
@@ -1124,7 +1127,7 @@ export function AdminFrozenView({
             type="button"
             disabled={selectedFrozen.length === 0 || busyActionId === 'bulk-unfreeze'}
             onClick={() => handleUnfreeze(selectedFrozen)}
-            className="rounded-full bg-white border border-[#E2E8F0] hover:border-[#059669] hover:text-[#059669] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+            className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#059669] hover:text-[#059669] disabled:opacity-45 text-[#334155] text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
           >
             <Unlock size={13} />
             <span>Unfreeze ({selectedFrozen.length})</span>
@@ -1140,7 +1143,7 @@ export function AdminFrozenView({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className="bg-[#F8FAFC] border-b border-[#EAECEF] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              <thead className="bg-[#F5F5F7]/70 border-b border-black/[0.06] text-xs font-semibold text-[#6E6E73]">
                 <tr>
                   <th className="py-3 px-4 w-24">
                     <label className="inline-flex items-center gap-2 cursor-pointer select-none">
@@ -1218,7 +1221,7 @@ export function AdminFrozenView({
                         <button
                           type="button"
                           onClick={() => handleUnfreeze(c)}
-                          className="rounded-lg bg-white border border-[#E2E8F0] hover:border-[#059669] hover:text-[#059669] text-[#334155] px-2.5 py-1 text-[11px] font-semibold inline-flex items-center gap-1"
+                          className="rounded-full bg-[#ECECEE] border border-transparent hover:bg-[#E2E2E7] hover:border-[#059669] hover:text-[#059669] text-[#334155] px-2.5 py-1 text-[11px] font-semibold inline-flex items-center gap-1"
                         >
                           <Unlock size={12} />
                           <span>Unfreeze</span>

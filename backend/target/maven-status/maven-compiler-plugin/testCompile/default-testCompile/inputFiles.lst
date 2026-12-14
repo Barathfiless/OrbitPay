@@ -1,7 +1,7 @@
-D:\Projects\OrbitPay\backend\src\test\java\com\genpay\admin\AdminVerificationTest.java
-D:\Projects\OrbitPay\backend\src\test\java\com\genpay\concurrency\ConcurrencyAndDeadlockTest.java
-D:\Projects\OrbitPay\backend\src\test\java\com\genpay\idempotency\IdempotencyServiceTest.java
-D:\Projects\OrbitPay\backend\src\test\java\com\genpay\orbit\OrbitPaymentChatbotTest.java
-D:\Projects\OrbitPay\backend\src\test\java\com\genpay\request\MoneyRequestStateMachineTest.java
-D:\Projects\OrbitPay\backend\src\test\java\com\genpay\security\SecurityAndOwnershipTest.java
-D:\Projects\OrbitPay\backend\src\test\java\com\genpay\transfer\TransferStateMachineTest.java
+D:\GenPay\backend\src\test\java\com\genpay\admin\AdminVerificationTest.java
+D:\GenPay\backend\src\test\java\com\genpay\concurrency\ConcurrencyAndDeadlockTest.java
+D:\GenPay\backend\src\test\java\com\genpay\idempotency\IdempotencyServiceTest.java
+D:\GenPay\backend\src\test\java\com\genpay\orbit\OrbitPaymentChatbotTest.java
+D:\GenPay\backend\src\test\java\com\genpay\request\MoneyRequestStateMachineTest.java
+D:\GenPay\backend\src\test\java\com\genpay\security\SecurityAndOwnershipTest.java
+D:\GenPay\backend\src\test\java\com\genpay\transfer\TransferStateMachineTest.java

@@ -71,9 +71,11 @@ public class AuthService {
             paymentId = paymentId.replace("@genpay", "") + (int)(Math.random() * 900 + 100) + "@genpay";
         }
 
-        UserRole targetRole = (request.role() == UserRole.BANK_MANAGEMENT)
-                ? UserRole.BANK_MANAGEMENT
-                : UserRole.CUSTOMER;
+        UserRole targetRole = (request.role() == UserRole.ADMIN)
+                ? UserRole.ADMIN
+                : (request.role() == UserRole.BANK_MANAGEMENT)
+                        ? UserRole.BANK_MANAGEMENT
+                        : UserRole.CUSTOMER;
 
         // 1. Create and persist User
         User user = new User(

@@ -1102,62 +1102,98 @@ export function BankVirtualCardPublishView({
   const displayNetwork = activeCard ? activeCard.network : selectedNetwork
   const netDisplay = getNetworkLabel(displayNetwork)
 
+  const networkLabel =
+    selectedNetwork === 'RUPAY'
+      ? 'RuPay'
+      : selectedNetwork === 'VISA'
+      ? 'Visa'
+      : 'Mastercard'
+
+  const renderCardPill = (status) => {
+    const normalized = String(status || 'READY').toUpperCase()
+    if (normalized === 'ACTIVE' || normalized === 'PUBLISHED') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#34C759]/12 text-[#1D7F3C]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#34C759]" />
+          Active
+        </span>
+      )
+    }
+    if (normalized === 'FROZEN') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#0071E3]/12 text-[#0071E3]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#0071E3]" />
+          Frozen
+        </span>
+      )
+    }
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#FF9500]/14 text-[#B25000]">
+        <span className="w-1.5 h-1.5 rounded-full bg-[#FF9500]" />
+        Ready
+      </span>
+    )
+  }
+
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-      {/* Left Half: 3D Virtual Card + Selected Customer Box Below (Same Width as Card) */}
-      <div className="xl:col-span-5 panel p-5 space-y-5">
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <CreditCard size={16} className="text-[#0071E3]" />
-            <h2 className="text-sm font-bold text-[#111827]">
+      {/* Left Half: 3D Virtual Card + Selected Customer Box Below (Same Width as Card, Centered) */}
+      <div className="xl:col-span-5 bg-white rounded-[28px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-5">
+        <div className="flex flex-col items-center text-center space-y-3">
+          <div className="inline-flex items-center gap-2">
+            <CreditCard size={17} className="text-[#0071E3]" />
+            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
               Approved Accounts Ready for Virtual ATM Card ({pendingAccounts.length})
             </h2>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[#64748B] font-medium">Card Network:</span>
-            {['RUPAY', 'VISA', 'MASTERCARD'].map((net) => (
+          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#ECECEE]">
+            {[
+              { id: 'RUPAY', label: 'RuPay' },
+              { id: 'VISA', label: 'Visa' },
+              { id: 'MASTERCARD', label: 'Mastercard' },
+            ].map((net) => (
               <button
-                key={net}
+                key={net.id}
                 type="button"
-                onClick={() => setSelectedNetwork(net)}
-                className={`px-3 py-1 rounded-full font-semibold border transition-colors ${
-                  selectedNetwork === net
-                    ? 'bg-[#0B1221] text-white border-[#0B1221]'
-                    : 'bg-white text-[#475569] border-[#E2E8F0]'
+                onClick={() => setSelectedNetwork(net.id)}
+                className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all ${
+                  selectedNetwork === net.id
+                    ? 'bg-white text-[#1D1D1F] shadow-sm'
+                    : 'text-[#6E6E73] hover:text-[#1D1D1F]'
                 }`}
               >
-                {net}
+                {net.label}
               </button>
             ))}
           </div>
         </div>
 
         {!selectedReq ? (
-          <div className="p-8 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-center text-xs text-[#64748B]">
+          <div className="p-8 rounded-2xl bg-[#F5F5F7] text-center text-[13px] text-[#6E6E73]">
             No approved customer accounts found yet. Approve a customer request first to issue a Virtual ATM Card.
           </div>
         ) : (
           <div className="space-y-4">
-            {/* 3D Virtual ATM Card (ISO ID-1 Rectangle) */}
-            <div className="w-full max-w-[390px] space-y-3.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-[#64748B]">
-                  3D VIRTUAL ATM CARD
+            {/* 3D Virtual ATM Card (ISO ID-1 Rectangle, Centered) */}
+            <div className="mx-auto w-full max-w-[390px] space-y-3.5">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12px] font-medium text-[#6E6E73]">
+                  3D Virtual ATM Card
                 </span>
                 <span
-                  className={`text-[11px] font-mono font-bold uppercase tracking-[0.14em] ${
+                  className={`text-[12px] font-medium ${
                     !activeCard
-                      ? 'text-[#D97706]'
+                      ? 'text-[#B25000]'
                       : isFrozen
-                      ? 'text-[#2563EB]'
-                      : 'text-[#059669]'
+                      ? 'text-[#0071E3]'
+                      : 'text-[#1D7F3C]'
                   }`}
                 >
                   {!activeCard
-                    ? 'READY TO PUBLISH'
+                    ? 'Ready to publish'
                     : isFrozen
-                    ? 'FROZEN TOKEN'
-                    : 'ACTIVE TOKEN'}
+                    ? 'Frozen token'
+                    : 'Active token'}
                 </span>
               </div>
 
@@ -1235,8 +1271,8 @@ export function BankVirtualCardPublishView({
                 </div>
               </div>
 
-              {/* Action Buttons Below Card */}
-              <div className="flex flex-wrap items-center gap-2.5">
+              {/* Action Buttons Below Card (Centered) */}
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
                 {activeCard ? (
                   <>
                     <button
@@ -1247,7 +1283,7 @@ export function BankVirtualCardPublishView({
                           [activeCard.id]: !p[activeCard.id],
                         }))
                       }
-                      className="px-3.5 py-2 rounded-xl border border-[#E2E8F0] hover:border-[#0B1221] bg-white text-xs font-semibold text-[#111827] inline-flex items-center gap-1.5 transition-colors"
+                      className="px-4 py-2 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E6] text-[12px] font-medium text-[#1D1D1F] inline-flex items-center gap-1.5 transition-colors"
                     >
                       {showSecrets ? (
                         <EyeOff size={14} className="text-[#0071E3]" />
@@ -1260,10 +1296,10 @@ export function BankVirtualCardPublishView({
                     <button
                       type="button"
                       onClick={() => onToggleCardStatus(activeCard.id, !isFrozen)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
+                      className={`px-4 py-2 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors ${
                         isFrozen
-                          ? 'bg-[#ECFDF5] text-[#059669] border-[#A7F3D0] hover:bg-[#D1FAE5]'
-                          : 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA] hover:bg-[#FEE2E2]'
+                          ? 'bg-[#34C759]/12 text-[#1D7F3C] hover:bg-[#34C759]/20'
+                          : 'bg-[#FF3B30]/10 text-[#D70015] hover:bg-[#FF3B30]/18'
                       }`}
                     >
                       {isFrozen ? <PlayCircle size={14} /> : <Lock size={14} />}
@@ -1275,7 +1311,7 @@ export function BankVirtualCardPublishView({
                         type="button"
                         disabled={isRotating}
                         onClick={() => onRotateCard(activeCard.id)}
-                        className="px-3.5 py-2 rounded-xl border border-[#E2E8F0] hover:border-[#0B1221] bg-white text-xs font-semibold text-[#334155] inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
+                        className="px-4 py-2 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E6] text-[12px] font-medium text-[#1D1D1F] inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
                       >
                         <RefreshCw size={13} className={isRotating ? 'animate-spin' : ''} />
                         <span>{isRotating ? 'Rotating...' : 'Rotate Token'}</span>
@@ -1287,13 +1323,13 @@ export function BankVirtualCardPublishView({
                     type="button"
                     disabled={busyCardReqId === selectedReq.id || publishingAllCards}
                     onClick={() => onPublishCard(selectedReq.id, selectedNetwork)}
-                    className="btn-primary text-xs py-2.5 px-4"
+                    className="px-5 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-all shadow-sm disabled:opacity-60"
                   >
                     {busyCardReqId === selectedReq.id ? (
                       <Spinner size={13} color="white" />
                     ) : (
                       <>
-                        <span>Publish {selectedNetwork} Card</span>
+                        <span>Publish {networkLabel} Card</span>
                         <ArrowRight size={13} />
                       </>
                     )}
@@ -1302,37 +1338,45 @@ export function BankVirtualCardPublishView({
               </div>
             </div>
 
-            {/* Below Card (Same Width): Selected Customer Account Details & DB Uniqueness Guarantee */}
-            <div className="w-full max-w-[390px] p-4 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] space-y-3">
+            {/* Below Card (Same Width, Centered): Selected Customer Account Details & DB Uniqueness Guarantee */}
+            <div className="mx-auto w-full max-w-[390px] p-4 rounded-2xl bg-[#F5F5F7] space-y-3.5">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#64748B]">
+                <span className="text-[12px] font-medium text-[#6E6E73]">
                   Selected Customer
                 </span>
-                <StatusPill status={activeCard ? activeCard.status : 'READY'} />
+                {renderCardPill(activeCard ? activeCard.status : 'READY')}
               </div>
 
               <div>
-                <p className="text-base font-bold text-[#111827]">{selectedReq.customerName}</p>
-                <p className="text-xs text-[#64748B] font-mono mt-0.5">{selectedReq.customerEmail}</p>
+                <p className="text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
+                  {selectedReq.customerName}
+                </p>
+                <p className="text-[12px] text-[#6E6E73] mt-0.5">{selectedReq.customerEmail}</p>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#E2E8F0] text-xs">
+              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-black/[0.06] text-[12px]">
                 <div>
-                  <p className="text-[10px] font-bold uppercase text-[#64748B]">Account Number</p>
-                  <p className="font-mono font-semibold text-[#111827] mt-0.5">
+                  <p className="text-[11px] font-medium text-[#6E6E73]">Account Number</p>
+                  <p className="font-semibold text-[#1D1D1F] tabular-nums mt-0.5">
                     {selectedReq.accountNumber}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold uppercase text-[#64748B]">Network</p>
-                  <p className="font-mono font-semibold text-[#111827] mt-0.5">
-                    {displayNetwork}
+                  <p className="text-[11px] font-medium text-[#6E6E73]">Network</p>
+                  <p className="font-semibold text-[#1D1D1F] mt-0.5">
+                    {displayNetwork === 'RUPAY'
+                      ? 'RuPay'
+                      : displayNetwork === 'VISA'
+                      ? 'Visa'
+                      : displayNetwork === 'MASTERCARD'
+                      ? 'Mastercard'
+                      : displayNetwork}
                   </p>
                 </div>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] flex items-start gap-2 text-[11px] text-[#065F46]">
-                <ShieldCheck size={15} className="text-[#059669] flex-shrink-0 mt-0.5" />
+              <div className="p-3 rounded-xl bg-[#34C759]/10 flex items-start gap-2 text-[12px] text-[#1D7F3C]">
+                <ShieldCheck size={15} className="text-[#1D7F3C] flex-shrink-0 mt-0.5" />
                 <span>
                   {activeCard
                     ? `Card #${activeCard.cardNumber.slice(-4)} verified unique in database.`
@@ -1345,14 +1389,14 @@ export function BankVirtualCardPublishView({
       </div>
 
       {/* Right Half: Customers Ready to Publish & Issued List + Publish All */}
-      <div className="xl:col-span-7 panel overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E5E7EB] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck size={16} className="text-[#059669]" />
-            <h2 className="text-sm font-bold text-[#111827]">
+      <div className="xl:col-span-7 bg-white rounded-[28px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
+        <div className="px-6 py-4 border-b border-black/[0.05] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <ShieldCheck size={17} className="text-[#1D7F3C]" />
+            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
               Customers Virtual Card Queue ({approvedAccounts.length})
             </h2>
-            <span className="text-xs text-[#64748B]">
+            <span className="text-[12px] text-[#6E6E73]">
               — Click a customer to preview their Virtual Card
             </span>
           </div>
@@ -1367,7 +1411,7 @@ export function BankVirtualCardPublishView({
                   selectedNetwork
                 )
               }
-              className="btn-primary text-xs py-2 px-4"
+              className="px-4 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-[12px] font-medium inline-flex items-center gap-1.5 transition-all shadow-sm disabled:opacity-60"
             >
               {publishingAllCards ? (
                 <Spinner size={13} color="white" />
@@ -1382,11 +1426,11 @@ export function BankVirtualCardPublishView({
         </div>
 
         {approvedAccounts.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#64748B]">
+          <div className="p-10 text-center text-[13px] text-[#6E6E73]">
             No approved customers available yet.
           </div>
         ) : (
-          <div className="divide-y divide-[#F1F5F9]">
+          <div className="divide-y divide-black/[0.05]">
             {approvedAccounts.map((req) => {
               const card = cardByReqId.get(req.id)
               const isSelected = selectedReq?.id === req.id
@@ -1394,38 +1438,38 @@ export function BankVirtualCardPublishView({
                 <div
                   key={req.id}
                   onClick={() => setSelectedReqId(req.id)}
-                  className={`px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 cursor-pointer transition-colors ${
-                    isSelected ? 'bg-[#F8FAFC]' : 'hover:bg-[#F8FAFC]'
+                  className={`px-6 py-4 flex flex-wrap items-center justify-between gap-4 cursor-pointer transition-colors ${
+                    isSelected ? 'bg-[#0071E3]/[0.04]' : 'hover:bg-[#F5F5F7]/70'
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-bold text-[#111827] truncate">
+                    <div className="flex items-center gap-2.5">
+                      <p className="text-[14px] font-semibold text-[#1D1D1F] truncate">
                         {req.customerName}
                       </p>
-                      <StatusPill status={card ? card.status : 'READY'} />
+                      {renderCardPill(card ? card.status : 'READY')}
                     </div>
-                    <p className="text-xs text-[#64748B] font-mono mt-0.5">
+                    <p className="text-[12px] text-[#6E6E73] tabular-nums mt-0.5">
                       A/C: {req.accountNumber} • {req.customerEmail}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-4">
                     <div className="text-right">
-                      <p className="text-[10px] font-bold uppercase text-[#64748B]">
+                      <p className="text-[11px] font-medium text-[#6E6E73]">
                         Card Number
                       </p>
-                      <p className="text-xs font-mono font-semibold text-[#111827]">
+                      <p className="text-[13px] font-medium text-[#1D1D1F] tabular-nums mt-0.5">
                         {card ? maskCardNumber(card.cardNumber) : 'Auto-assigned (DB Unique)'}
                       </p>
                     </div>
 
                     {card ? (
                       <span
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                        className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors ${
                           isSelected
-                            ? 'bg-[#0071E3] text-white border-[#0071E3]'
-                            : 'bg-white text-[#334155] border-[#E2E8F0]'
+                            ? 'bg-[#0071E3] text-white'
+                            : 'bg-[#ECECEE] text-[#1D1D1F]'
                         }`}
                       >
                         {isSelected ? 'Viewing Card' : 'View Card'}
@@ -1439,7 +1483,7 @@ export function BankVirtualCardPublishView({
                           setSelectedReqId(req.id)
                           onPublishCard(req.id, selectedNetwork)
                         }}
-                        className="btn-primary text-xs py-1.5 px-3"
+                        className="px-4 py-1.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-[12px] font-medium inline-flex items-center gap-1.5 transition-all shadow-sm disabled:opacity-60"
                       >
                         {busyCardReqId === req.id ? (
                           <Spinner size={12} color="white" />

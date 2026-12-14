@@ -15,8 +15,11 @@ import {
   Save,
   Send,
   Lock,
+  MapPin,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { useAuth } from '../store/authStore.jsx'
+import { lookupIndianPincode } from '../utils/pincodeLookup.js'
 import PortalHeader from '../components/PortalHeader.jsx'
 import BankingLoader from '../components/BankingLoader.jsx'
 import MailWorkspace from '../components/MailWorkspace.jsx'
@@ -84,21 +87,26 @@ const SIDEBAR_ITEMS = [
 ]
 
 function StatusTag({ status }) {
-  const styles =
-    status === 'APPROVED'
-      ? 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
-      : status === 'REJECTED'
-      ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
-      : 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
+  const raw = String(status || '').replace(/_/g, ' ').trim()
+  const s = raw.toUpperCase()
+  const label = raw ? raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase() : ''
+  const dotColor =
+    s === 'APPROVED' || s === 'ACTIVE'
+      ? 'bg-[#10B981]'
+      : s === 'REJECTED' || s === 'TERMINATED'
+      ? 'bg-[#EF4444]'
+      : 'bg-[#F59E0B]'
 
   return (
-    <span className={`inline-block text-xs font-mono font-semibold uppercase px-3 py-1 rounded-full border ${styles}`}>
-      {status.replace('_', ' ')}
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-xs font-medium">
+      <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
+      <span>{label}</span>
     </span>
   )
 }
 
 export default function BankManagementDashboard() {
+  const { user } = useAuth()
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [bank, setBank] = useState(null)
@@ -145,6 +153,15 @@ export default function BankManagementDashboard() {
     panProof: '',
     aadhaarProof: '',
   })
+  const [bankLogo, setBankLogo] = useState('')
+  const [streetAddress, setStreetAddress] = useState('')
+  const [bankPincode, setBankPincode] = useState('')
+  const [bankState, setBankState] = useState('')
+  const [bankDistrict, setBankDistrict] = useState('')
+  const [bankTaluk, setBankTaluk] = useState('')
+  const [lookingUpBankPin, setLookingUpBankPin] = useState(false)
+  const [geoTag, setGeoTag] = useState('')
+  const [capturingGeo, setCapturingGeo] = useState(false)
   const [creatingDirect, setCreatingDirect] = useState(false)
   const [rotatingCardId, setRotatingCardId] = useState(null)
 
@@ -155,6 +172,8 @@ export default function BankManagementDashboard() {
       const data = await getMyBank()
       if (data && data.registered === false) {
         setBank(null)
+        if (user?.displayName) setBankName(user.displayName)
+        if (user?.email) setOrganizationEmail(user.email)
       } else {
         setBank(data)
         setBankName(data.bankName || '')
@@ -183,25 +202,87 @@ export default function BankManagementDashboard() {
     loadBankAndRequests(false)
   }, [loadBankAndRequests])
 
+  const handleBankPincodeChange = async (rawVal) => {
+    const clean = String(rawVal || '').replace(/[^0-9]/g, '').slice(0, 6)
+    setBankPincode(clean)
+    if (clean.length === 6) {
+      setLookingUpBankPin(true)
+      const geo = await lookupIndianPincode(clean)
+      setLookingUpBankPin(false)
+      if (geo) {
+        setBankState(geo.state || '')
+        setBankDistrict(geo.district || '')
+        setBankTaluk(geo.taluk || geo.city || '')
+      } else {
+        setBankState('')
+        setBankDistrict('')
+        setBankTaluk('')
+        toast.error('Could not detect location for this pincode')
+      }
+    } else {
+      setBankState('')
+      setBankDistrict('')
+      setBankTaluk('')
+    }
+  }
+
+  const handleCaptureGeoTag = () => {
+    if (!navigator.geolocation) {
+      toast.error('Geolocation is not supported by your browser')
+      return
+    }
+    setCapturingGeo(true)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`
+        setGeoTag(coords)
+        setCapturingGeo(false)
+        toast.success(`Geo-tag captured: ${coords}`)
+      },
+      (err) => {
+        setCapturingGeo(false)
+        toast.error(err.message || 'Failed to capture GPS location')
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    )
+  }
+
   const handleRegisterBank = async (e) => {
     e.preventDefault()
-    if (!bankName.trim() || !organizationEmail.trim() || !address.trim()) {
-      toast.error('Fill Bank Name, Organization Email, and Address')
+    const resolvedName = (user?.displayName || bankName).trim()
+    const resolvedEmail = (user?.email || organizationEmail).trim()
+    if (!resolvedName || !resolvedEmail) {
+      toast.error('Organization Name and Email are required')
+      return
+    }
+    if (!streetAddress.trim() || bankPincode.length !== 6) {
+      toast.error('Enter Branch Address and a valid 6-digit Pincode')
       return
     }
     if (!locationImageProof) {
       toast.error('Upload or capture Location Image Proof')
       return
     }
+    const locationParts = [
+      streetAddress.trim(),
+      bankTaluk && `Taluk: ${bankTaluk}`,
+      bankDistrict && `District: ${bankDistrict}`,
+      bankState && `State: ${bankState}`,
+      `PIN: ${bankPincode}`,
+      geoTag && `Geo-Tag: ${geoTag}`,
+    ].filter(Boolean)
+    const combinedAddress = locationParts.join(', ')
     setSubmittingBank(true)
     try {
       const saved = await registerBank({
-        bankName: bankName.trim(),
-        organizationEmail: organizationEmail.trim(),
-        address: address.trim(),
+        bankName: resolvedName,
+        organizationEmail: resolvedEmail,
+        address: combinedAddress,
         locationImageProof,
+        bankLogo: bankLogo || undefined,
       })
       setBank(saved)
+      setAddress(combinedAddress)
       notifyPortalNotificationsUpdated()
       toast.success('Institution submitted to Super Admin for validation')
     } catch (err) {
@@ -452,70 +533,170 @@ export default function BankManagementDashboard() {
       {needsOnboarding ? (
         <main className="max-w-4xl w-full mx-auto px-4 sm:px-8 py-10 space-y-6">
           {bank?.status === 'REJECTED' && (
-            <div className="panel border-l-4 border-l-[#DC2626] p-5 bg-[#FEF2F2]">
-              <p className="text-sm font-semibold text-[#DC2626]">Previous Registration Rejected</p>
-              <p className="text-sm text-[#7F1D1D] mt-1">
-                {bank.rejectionReason || 'Please update your details and resubmit.'}
-              </p>
+            <div className="bg-white rounded-[24px] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.05] flex items-start gap-3.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444] mt-1.5 flex-shrink-0" />
+              <div>
+                <p className="text-sm font-semibold text-[#1D1D1F]">Previous Registration Rejected</p>
+                <p className="text-sm text-[#6E6E73] mt-0.5">
+                  {bank.rejectionReason || 'Please update your details and resubmit.'}
+                </p>
+              </div>
             </div>
           )}
 
-          <div className="panel p-6 sm:p-8">
-            <form onSubmit={handleRegisterBank} className="space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="bg-white rounded-[28px] p-7 sm:p-9 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.05]">
+            <form onSubmit={handleRegisterBank} className="space-y-6">
+              {/* Locked Organization Details from Sign Up */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block section-label mb-2">
-                    Bank / Institution Name <span className="text-[#DC2626]">*</span>
+                  <label className="block text-xs font-medium text-[#6E6E73] mb-1.5">
+                    Organization Name
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    className="w-full rounded-xl bg-[#F5F5F7] border border-transparent px-4 py-2.5 text-sm text-[#6E6E73] cursor-not-allowed"
+                    value={user?.displayName || bankName}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#6E6E73] mb-1.5">
+                    Organization Email
+                  </label>
+                  <input
+                    type="email"
+                    readOnly
+                    disabled
+                    className="w-full rounded-xl bg-[#F5F5F7] border border-transparent px-4 py-2.5 text-sm text-[#6E6E73] cursor-not-allowed"
+                    value={user?.email || organizationEmail}
+                  />
+                </div>
+              </div>
+
+              {/* Address + Pincode + Auto-Detected Read-Only State/District/Taluk */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                <div className="md:col-span-8">
+                  <label className="block text-xs font-medium text-[#6E6E73] mb-1.5">
+                    Address <span className="text-[#FF3B30]">*</span>
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. State Bank of India"
-                    className="input-field"
-                    value={bankName}
-                    onChange={(e) => setBankName(e.target.value)}
+                    placeholder="Street address"
+                    className="w-full rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2.5 text-sm text-[#1D1D1F] transition-colors"
+                    value={streetAddress}
+                    onChange={(e) => setStreetAddress(e.target.value)}
+                  />
+                </div>
+                <div className="md:col-span-4">
+                  <label className="block text-xs font-medium text-[#6E6E73] mb-1.5">
+                    Pincode <span className="text-[#FF3B30]">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      required
+                      maxLength={6}
+                      placeholder="6-digit pincode"
+                      className="w-full rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2.5 text-sm text-[#1D1D1F] transition-colors"
+                      value={bankPincode}
+                      onChange={(e) => handleBankPincodeChange(e.target.value)}
+                    />
+                    {lookingUpBankPin && (
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                        <Spinner size={14} />
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#6E6E73] mb-1.5">State</label>
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    placeholder="State"
+                    className="w-full rounded-xl bg-[#F5F5F7] border border-transparent px-4 py-2.5 text-sm text-[#6E6E73] cursor-not-allowed"
+                    value={bankState}
                   />
                 </div>
                 <div>
-                  <label className="block section-label mb-2">
-                    Organization Email <span className="text-[#DC2626]">*</span>
-                  </label>
+                  <label className="block text-xs font-medium text-[#6E6E73] mb-1.5">District</label>
                   <input
-                    type="email"
-                    required
-                    placeholder="nodal.desk@bank.com"
-                    className="input-field"
-                    value={organizationEmail}
-                    onChange={(e) => setOrganizationEmail(e.target.value)}
+                    type="text"
+                    readOnly
+                    disabled
+                    placeholder="District"
+                    className="w-full rounded-xl bg-[#F5F5F7] border border-transparent px-4 py-2.5 text-sm text-[#6E6E73] cursor-not-allowed"
+                    value={bankDistrict}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#6E6E73] mb-1.5">Taluk</label>
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    placeholder="Taluk"
+                    className="w-full rounded-xl bg-[#F5F5F7] border border-transparent px-4 py-2.5 text-sm text-[#6E6E73] cursor-not-allowed"
+                    value={bankTaluk}
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block section-label mb-2">
-                  Registered Branch / Headquarters Address <span className="text-[#DC2626]">*</span>
-                </label>
-                <textarea
+              {/* Separate Geo-Tag Option */}
+              <div className="px-4 py-3.5 rounded-2xl bg-[#F5F5F7] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-full border-[1.5px] border-[#1D1D1F]/70 text-[#1D1D1F] flex items-center justify-center flex-shrink-0">
+                    <MapPin size={14} strokeWidth={2} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[#1D1D1F]">Geo-Tag Location</p>
+                    <p className="text-xs text-[#6E6E73] truncate">
+                      {geoTag || 'No coordinates captured'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={capturingGeo}
+                  onClick={handleCaptureGeoTag}
+                  className="rounded-full bg-white hover:bg-[#E8E8ED] border border-black/[0.08] text-[#1D1D1F] text-xs font-medium px-4 py-2 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                >
+                  {capturingGeo ? <Spinner size={13} /> : <MapPin size={13} strokeWidth={2} />}
+                  <span>{geoTag ? 'Recapture Geo-Tag' : 'Capture Geo-Tag'}</span>
+                </button>
+              </div>
+
+              {/* Separate Location Proof & Bank Logo Options (Full Width, No Wrapping) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <PhotoUploadField
+                  label="Location Image Proof"
                   required
-                  rows={3}
-                  placeholder="Building, Street, City, State, PIN"
-                  className="input-field"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+                  value={locationImageProof}
+                  onChange={setLocationImageProof}
+                />
+                <PhotoUploadField
+                  label="Bank Logo"
+                  value={bankLogo}
+                  onChange={setBankLogo}
                 />
               </div>
 
-              <PhotoUploadField
-                label="Location Image Proof (Branch / Signage / Geo Photo) *"
-                value={locationImageProof}
-                onChange={setLocationImageProof}
-                hint="Upload an image from your device or take a photo with your camera"
-              />
-
-              <button type="submit" disabled={submittingBank} className="btn-primary py-3 px-8">
-                {submittingBank ? <Spinner size={16} color="white" /> : <Send size={16} />}
-                <span>{bank?.status === 'REJECTED' ? 'Resubmit Bank Details' : 'Submit Bank Details'}</span>
-              </button>
+              <div className="pt-1">
+                <button
+                  type="submit"
+                  disabled={submittingBank}
+                  className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-sm font-medium py-2.5 px-7 inline-flex items-center gap-2 transition-colors"
+                >
+                  {submittingBank ? <Spinner size={15} color="white" /> : <Send size={14} />}
+                  <span>{bank?.status === 'REJECTED' ? 'Resubmit Bank Details' : 'Submit Bank Details'}</span>
+                </button>
+              </div>
             </form>
           </div>
         </main>
@@ -576,13 +757,17 @@ export default function BankManagementDashboard() {
           {/* Main Content Area (No Page Headings) */}
           <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 space-y-5">
             {bank.status === 'PENDING_APPROVAL' && (
-              <div className="panel border-l-4 border-l-[#D97706] p-5 bg-[#FFFBEB] flex items-start gap-3">
-                <Clock size={20} className="text-[#B45309] flex-shrink-0 mt-0.5" />
-                <div>
-                  <h2 className="text-base font-semibold text-[#92400E]">
+              <div className="bg-white rounded-[24px] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.05] flex items-center gap-4">
+                <div className="w-10 h-10 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
+                  <span className="w-7 h-7 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                    <Clock size={14} strokeWidth={2.1} />
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-[#1D1D1F]">
                     Awaiting Super Admin Approval
                   </h2>
-                  <p className="text-sm text-[#B45309] mt-0.5">
+                  <p className="text-xs text-[#6E6E73] mt-0.5">
                     You can review Home or update Settings. Creation Form, Request Approval, Accounts, and Virtual Cards unlock once approved.
                   </p>
                 </div>
@@ -663,10 +848,14 @@ export default function BankManagementDashboard() {
 
             {/* Locked Gate for Unapproved Banks */}
             {!isApproved && !['home', 'mail', 'settings'].includes(activeNav) && (
-              <div className="panel p-10 text-center space-y-2">
-                <Lock size={28} className="text-[#D97706] mx-auto" />
-                <h2 className="text-lg font-semibold text-[#111827]">Pending Super Admin Validation</h2>
-                <p className="text-sm text-[#4B5563] max-w-md mx-auto">
+              <div className="bg-white rounded-[24px] p-10 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.05] text-center space-y-3">
+                <div className="w-12 h-12 rounded-full bg-[#ECECEE] flex items-center justify-center mx-auto">
+                  <span className="w-8 h-8 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                    <Lock size={15} strokeWidth={2.1} />
+                  </span>
+                </div>
+                <h2 className="text-lg font-semibold text-[#1D1D1F]">Pending Super Admin Validation</h2>
+                <p className="text-sm text-[#6E6E73] max-w-md mx-auto">
                   This module unlocks automatically once Super Admin approves your institution profile.
                 </p>
               </div>
@@ -748,62 +937,129 @@ export default function BankManagementDashboard() {
               <MailWorkspace onUnreadChange={setMailUnreadCount} />
             )}
 
-            {/* 9. SETTINGS */}
+            {/* 9. SETTINGS (APPLE GROUPED LIST) */}
             {activeNav === 'settings' && (
-              <div className="panel p-6 sm:p-8 space-y-5">
-                <form onSubmit={handleSaveSettings} className="space-y-5">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <div>
-                      <label className="block section-label mb-2">
-                        Bank / Institution Name <span className="text-[#DC2626]">*</span>
-                      </label>
+              <div className="space-y-7 max-w-4xl">
+                {/* Group 1: Institution Summary */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between px-1">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
+                      Institution Summary
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveNav('home')}
+                      className="text-xs font-semibold text-[#0071E3] hover:underline"
+                    >
+                      View Home
+                    </button>
+                  </div>
+
+                  <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden">
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">Organization Name</span>
+                      <span className="font-semibold text-[#1D1D1F]">{bank?.bankName || bankName || '—'}</span>
+                    </div>
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">Organization Email</span>
+                      <span className="font-medium text-[#0071E3]">{bank?.organizationEmail || organizationEmail || '—'}</span>
+                    </div>
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">Validation Status</span>
+                      <StatusTag status={bank?.status || 'PENDING_APPROVAL'} />
+                    </div>
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">Created Customer Accounts</span>
+                      <span className="font-semibold text-[#1D1D1F] tabular-nums">{analytics.approved}</span>
+                    </div>
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">Published Virtual Cards</span>
+                      <span className="font-semibold text-[#1D1D1F] tabular-nums">{virtualCards.length}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Group 2: Institution Details & Proof */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between px-1">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
+                      Institution Details &amp; Proof
+                    </p>
+                  </div>
+
+                  <form
+                    onSubmit={handleSaveSettings}
+                    className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden"
+                  >
+                    <div className="px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-semibold text-[#1D1D1F]">Bank / Institution Name</p>
+                        <p className="text-xs text-[#6E6E73] mt-0.5">
+                          Official organization name displayed to customers.
+                        </p>
+                      </div>
                       <input
                         type="text"
                         required
-                        className="input-field"
+                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-full sm:w-72"
                         value={bankName}
                         onChange={(e) => setBankName(e.target.value)}
                       />
                     </div>
-                    <div>
-                      <label className="block section-label mb-2">
-                        Organization Email <span className="text-[#DC2626]">*</span>
-                      </label>
+
+                    <div className="px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-semibold text-[#1D1D1F]">Organization Email</p>
+                        <p className="text-xs text-[#6E6E73] mt-0.5">
+                          Official contact email used for institution verification.
+                        </p>
+                      </div>
                       <input
                         type="email"
                         required
-                        className="input-field"
+                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-full sm:w-72"
                         value={organizationEmail}
                         onChange={(e) => setOrganizationEmail(e.target.value)}
                       />
                     </div>
-                  </div>
 
-                  <div>
-                    <label className="block section-label mb-2">
-                      Registered Address <span className="text-[#DC2626]">*</span>
-                    </label>
-                    <textarea
-                      required
-                      rows={3}
-                      className="input-field"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                    />
-                  </div>
+                    <div className="px-6 py-4 space-y-2.5">
+                      <div>
+                        <p className="text-sm font-semibold text-[#1D1D1F]">Registered Address</p>
+                        <p className="text-xs text-[#6E6E73] mt-0.5">
+                          Headquarters or branch address with pincode and geo-tag.
+                        </p>
+                      </div>
+                      <textarea
+                        required
+                        rows={2}
+                        className="w-full rounded-2xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2.5 text-xs font-medium text-[#1D1D1F]"
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                      />
+                    </div>
 
-                  <PhotoUploadField
-                    label="Location Image Proof *"
-                    value={locationImageProof}
-                    onChange={setLocationImageProof}
-                    hint="Upload a new branch photo or capture one with your camera"
-                  />
+                    <div className="px-6 py-4">
+                      <PhotoUploadField
+                        label="Location Image Proof"
+                        required
+                        value={locationImageProof}
+                        onChange={setLocationImageProof}
+                      />
+                    </div>
 
-                  <button type="submit" disabled={savingSettings} className="btn-primary py-3 px-8">
-                    {savingSettings ? <Spinner size={16} color="white" /> : <Save size={16} />}
-                    <span>Save Institution Details</span>
-                  </button>
-                </form>
+                    <div className="px-6 py-4 bg-[#F5F5F7]/50 flex items-center justify-end">
+                      <button
+                        type="submit"
+                        disabled={savingSettings}
+                        className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-xs font-semibold px-6 py-2.5 inline-flex items-center gap-2 transition-colors"
+                      >
+                        {savingSettings ? <Spinner size={14} color="white" /> : <Save size={14} />}
+                        <span>Save Institution Details</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
               </div>
             )}
           </main>

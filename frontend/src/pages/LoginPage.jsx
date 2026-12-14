@@ -30,7 +30,7 @@ const ROLES = [
     shortLabel: 'Admin',
     headline: 'Every bank, clearly reviewed.',
     description: 'Check organization details and location proof, then approve or decline.',
-    canRegister: false,
+    canRegister: true,
   },
 ]
 
@@ -54,8 +54,7 @@ export default function LoginPage() {
     const wantsRegister = searchParams.get('mode') === 'register'
     if (queryRole && ROLES.some((r) => r.id === queryRole)) {
       setSelectedRole(queryRole)
-      if (queryRole === 'ADMIN') setAuthMode('login')
-      else if (wantsRegister) setAuthMode('register')
+      if (wantsRegister) setAuthMode('register')
     } else if (wantsRegister) {
       setAuthMode('register')
     }
@@ -89,29 +88,42 @@ export default function LoginPage() {
 
     setLoading(true)
     try {
-      const data =
-        authMode === 'register'
-          ? await register({
-              displayName: displayName.trim(),
-              email: email.trim(),
-              password,
-              role: selectedRole,
-            })
-          : await login({
-              email: email.trim(),
-              password,
-              role: selectedRole,
-            })
+      if (authMode === 'register') {
+        const data = await register({
+          displayName: displayName.trim(),
+          email: email.trim(),
+          password,
+          role: selectedRole,
+        })
+        const createdRole = data?.user?.role
+        if (createdRole && createdRole !== selectedRole) {
+          toast.error(
+            `Backend created role "${createdRole}" instead of "${selectedRole}". Restart the backend server so the latest AuthService changes load.`
+          )
+          return
+        }
+        toast.success(`Account created as ${activeRole.label}. Please sign in.`)
+        setDisplayName('')
+        setPassword('')
+        setAuthMode('login')
+        navigate(`/login?role=${selectedRole}`, { replace: true })
+        return
+      }
+
+      const data = await login({
+        email: email.trim(),
+        password,
+        role: selectedRole,
+      })
       authLogin(data)
-      toast.success(
-        authMode === 'register'
-          ? `Registered & signed in as ${activeRole.label}`
-          : `Signed in as ${activeRole.label}`
-      )
+      const resolvedRole = data?.user?.role || selectedRole
+      const resolvedLabel =
+        ROLES.find((r) => r.id === resolvedRole)?.label || activeRole.label
+      toast.success(`Signed in as ${resolvedLabel}`)
       const targetPath =
-        selectedRole === 'ADMIN'
+        resolvedRole === 'ADMIN'
           ? '/admin'
-          : selectedRole === 'BANK_MANAGEMENT'
+          : resolvedRole === 'BANK_MANAGEMENT'
             ? '/bank'
             : '/customer'
       navigate(targetPath, { replace: true })
@@ -226,11 +238,15 @@ export default function LoginPage() {
               <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                 {authMode === 'register' && (
                   <div>
-                    <label className="block section-label mb-1.5">Name</label>
+                    <label className="block section-label mb-1.5">
+                      {selectedRole === 'BANK_MANAGEMENT' ? 'Organization Name' : 'Name'}
+                    </label>
                     <input
                       type="text"
                       className="input-field"
-                      placeholder="Full name"
+                      placeholder={
+                        selectedRole === 'BANK_MANAGEMENT' ? 'Organization name' : 'Full name'
+                      }
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                     />

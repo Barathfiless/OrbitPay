@@ -21,6 +21,8 @@ import {
   ArrowDownLeft,
   ArrowRight,
   ChevronRight,
+  ChevronDown,
+  Check,
   Copy,
   Eye,
   EyeOff,
@@ -34,6 +36,7 @@ import PhotoUploadField from '../components/PhotoUploadField.jsx'
 import DocumentUploadField from '../components/DocumentUploadField.jsx'
 import { lookupIndianPincode } from '../utils/pincodeLookup.js'
 import GpayUpiView from '../components/GpayUpiView.jsx'
+import BankLogoBadge from '../components/BankLogoBadge.jsx'
 import Spinner from '../components/Spinner.jsx'
 import { Wallet, Banknote, Zap } from 'lucide-react'
 import {
@@ -214,17 +217,21 @@ function Orbit3DCard({ primaryAccount, profile, showCardSecrets }) {
 
       <p className="font-mono text-base sm:text-lg tracking-[0.18em] font-semibold relative z-20">
         {showCardSecrets
-          ? `4532  8910  ${(primaryAccount?.accountNumber || '00004418').slice(-4).padStart(4, '0')}  4418`
-          : '••••  ••••  ••••  4418'}
+          ? primaryAccount?.accountNumber
+            ? primaryAccount.accountNumber.replace(/(.{4})/g, '$1  ').trim()
+            : 'Not issued yet'
+          : primaryAccount?.accountNumber
+            ? `••••  ••••  ${primaryAccount.accountNumber.slice(-4)}`
+            : '••••  ••••  ••••  ••••'}
       </p>
 
       <div className="flex items-end justify-between pt-2 border-t border-white/10 text-xs relative z-20">
         <div>
           <p className="text-[9px] font-mono uppercase tracking-widest text-white/50">
-            CARDHOLDER
+            Cardholder
           </p>
           <p className="font-semibold mt-0.5 truncate max-w-[180px]">
-            {profile?.displayName || 'Demo Merchant'}
+            {profile?.displayName || 'Account Holder'}
           </p>
         </div>
         <div className="flex items-end gap-5">
@@ -232,20 +239,190 @@ function Orbit3DCard({ primaryAccount, profile, showCardSecrets }) {
             <p className="text-[9px] font-mono uppercase tracking-widest text-white/50">
               EXP
             </p>
-            <p className="font-mono font-semibold mt-0.5">09/30</p>
+            <p className="font-mono font-semibold mt-0.5">--/--</p>
           </div>
           <div>
             <p className="text-[9px] font-mono uppercase tracking-widest text-white/50">
               CVV
             </p>
-            <p className="font-mono font-semibold mt-0.5">
-              {showCardSecrets ? '842' : '•••'}
-            </p>
+            <p className="font-mono font-semibold mt-0.5">•••</p>
           </div>
         </div>
       </div>
     </div>
   )
+}
+
+function AppleSelectField({ label, required, options, value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [])
+
+  const selectedLabel = value || options[0] || ''
+
+  return (
+    <div ref={ref} className="relative">
+      <label className="text-xs font-medium text-[#6E6E73] block mb-1.5">
+        {label}
+        {required ? ' *' : ''}
+      </label>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className={`w-full rounded-xl bg-[#F5F5F7] border px-4 py-2.5 text-sm text-[#1D1D1F] flex items-center justify-between transition-colors ${
+          open ? 'bg-white border-[#0071E3]' : 'border-transparent hover:bg-[#ECECEE]'
+        }`}
+      >
+        <span className="font-medium truncate">{selectedLabel}</span>
+        <ChevronDown
+          size={16}
+          className={`text-[#6E6E73] transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 right-0 mt-1.5 z-40 rounded-2xl bg-white shadow-[0_12px_36px_rgba(0,0,0,0.12)] border border-black/[0.06] p-1.5 space-y-0.5">
+          {options.map((opt) => {
+            const active = selectedLabel === opt
+            return (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => {
+                  onChange(opt)
+                  setOpen(false)
+                }}
+                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm text-left transition-colors ${
+                  active
+                    ? 'bg-[#0071E3] text-white font-semibold'
+                    : 'text-[#1D1D1F] hover:bg-[#F5F5F7]'
+                }`}
+              >
+                <span>{opt}</span>
+                {active && <Check size={14} strokeWidth={2.5} />}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function renderBankFormFields(bank, formValues, setFormValues) {
+  return (bank?.formSchema || []).map((field) => {
+    if (field.type === 'document' || field.type === 'file') {
+      return (
+        <DocumentUploadField
+          key={field.name}
+          label={field.label}
+          required={field.required}
+          value={formValues[field.name] || ''}
+          onChange={(val) =>
+            setFormValues((prev) => ({ ...prev, [field.name]: val }))
+          }
+          helperText={field.placeholder || 'Upload PDF or Image (PNG/JPG, max 2 MB)'}
+        />
+      )
+    }
+    if (field.type === 'photo') {
+      return (
+        <PhotoUploadField
+          key={field.name}
+          label={`${field.label}${field.required ? ' *' : ''}`}
+          value={formValues[field.name] || ''}
+          onChange={(val) =>
+            setFormValues((prev) => ({ ...prev, [field.name]: val }))
+          }
+          hint="Upload or capture customer photo"
+        />
+      )
+    }
+    if (field.type === 'select' && field.options?.length) {
+      return (
+        <AppleSelectField
+          key={field.name}
+          label={field.label}
+          required={field.required}
+          options={field.options}
+          value={formValues[field.name] || ''}
+          onChange={(val) =>
+            setFormValues((prev) => ({ ...prev, [field.name]: val }))
+          }
+        />
+      )
+    }
+    if (field.type === 'textarea') {
+      return (
+        <div key={field.name}>
+          <label className="text-xs font-medium text-[#6E6E73] block mb-1.5">
+            {field.label}
+            {field.required ? ' *' : ''}
+          </label>
+          <textarea
+            rows={3}
+            className="w-full rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2.5 text-sm text-[#1D1D1F] transition-colors"
+            placeholder={field.placeholder || ''}
+            value={formValues[field.name] || ''}
+            onChange={(e) =>
+              setFormValues((prev) => ({ ...prev, [field.name]: e.target.value }))
+            }
+          />
+        </div>
+      )
+    }
+    const isAutoGeoField = ['state', 'district', 'city', 'taluk'].includes(
+      String(field.name || '').toLowerCase()
+    )
+    return (
+      <div key={field.name}>
+        <label className="text-xs font-medium text-[#6E6E73] block mb-1.5">
+          {field.label}
+          {field.required ? ' *' : ''}
+        </label>
+        <input
+          type={field.type === 'date' ? 'date' : field.type === 'tel' ? 'tel' : 'text'}
+          readOnly={isAutoGeoField}
+          disabled={isAutoGeoField}
+          className={`w-full rounded-xl border border-transparent px-4 py-2.5 text-sm transition-colors ${
+            isAutoGeoField
+              ? 'bg-[#F5F5F7]/75 text-[#6E6E73] cursor-not-allowed'
+              : 'bg-[#F5F5F7] text-[#1D1D1F] focus:bg-white focus:border-[#0071E3] focus:outline-none'
+          }`}
+          placeholder={isAutoGeoField ? field.label : field.placeholder || ''}
+          value={formValues[field.name] || ''}
+          onChange={async (e) => {
+            if (isAutoGeoField) return
+            const val = e.target.value
+            setFormValues((prev) => ({ ...prev, [field.name]: val }))
+            if (field.name.toLowerCase().includes('pincode')) {
+              const pin = val.replace(/[^0-9]/g, '')
+              if (pin.length === 6) {
+                const geo = await lookupIndianPincode(pin)
+                if (geo) {
+                  setFormValues((prev) => ({
+                    ...prev,
+                    [field.name]: pin,
+                    state: geo.state,
+                    district: geo.district,
+                    city: geo.city,
+                  }))
+                }
+              }
+            }
+          }}
+        />
+      </div>
+    )
+  })
 }
 
 export default function CustomerDashboard() {
@@ -265,6 +442,7 @@ export default function CustomerDashboard() {
   const [statementFilter, setStatementFilter] = useState('ALL')
 
   // Apply Bank Account Modal state
+  const [pickedOnboardingBank, setPickedOnboardingBank] = useState(null)
   const [selectedBank, setSelectedBank] = useState(null)
   const [formValues, setFormValues] = useState({})
   const [submittingApp, setSubmittingApp] = useState(false)
@@ -337,6 +515,10 @@ export default function CustomerDashboard() {
     )
     if (existing) {
       toast.error(`You already have a ${existing.status.toLowerCase()} account at ${bank.bankName}`)
+      return
+    }
+    if (!bank.formSchema || bank.formSchema.length === 0) {
+      toast.error(`${bank.bankName} has not published its account creation form yet`)
       return
     }
     const defaults = {}
@@ -502,6 +684,146 @@ export default function CustomerDashboard() {
     if (!primaryUpi) return
     navigator.clipboard?.writeText(primaryUpi)
     toast.success('Copied UPI handle')
+  }
+
+  const needsFirstBankAccount = myRequests.length === 0
+
+  if (needsFirstBankAccount) {
+    return (
+      <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] flex flex-col">
+        <PortalHeader onRefresh={() => loadData(true)} refreshing={refreshing} />
+
+        <main className="max-w-3xl w-full mx-auto px-4 sm:px-8 py-10 space-y-6">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-[#6E6E73]">
+              OrbitPay Customer Onboarding
+            </p>
+            <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
+              Open Your First Bank Account.
+            </h1>
+            <p className="text-sm text-[#6E6E73]">
+              Select an Admin-approved bank and complete its account creation form to continue to your Customer Portal.
+            </p>
+          </div>
+
+          {/* Available Partner Banks Selector */}
+          <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
+            <div className="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between">
+              <p className="text-xs font-semibold text-[#6E6E73]">Available Partner Banks</p>
+              <span className="text-xs font-medium text-[#6E6E73]">
+                {approvedBanks.length} available
+              </span>
+            </div>
+            {approvedBanks.length === 0 ? (
+              <div className="p-8 text-center text-sm text-[#6E6E73]">
+                No Admin-approved banks are available yet. Please check back once a bank is approved.
+              </div>
+            ) : (
+              <div className="divide-y divide-black/[0.06]">
+                {approvedBanks.map((bank) => {
+                  const isPicked = pickedOnboardingBank?.id === bank.id
+                  return (
+                    <div
+                      key={bank.id}
+                      onClick={() => {
+                        if (isPicked) {
+                          setPickedOnboardingBank(null)
+                          if (selectedBank?.id === bank.id) setSelectedBank(null)
+                        } else {
+                          setPickedOnboardingBank(bank)
+                          if (selectedBank && selectedBank.id !== bank.id) {
+                            setSelectedBank(null)
+                          }
+                        }
+                      }}
+                      className={`p-5 sm:px-6 flex items-center justify-between gap-4 cursor-pointer transition-colors ${
+                        isPicked ? 'bg-[#F5F5F7]' : 'hover:bg-[#F5F5F7]/60'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <BankLogoBadge bankName={bank.bankName} size={40} />
+                        <div className="space-y-0.5 min-w-0">
+                          <h3 className="text-base font-bold text-[#1D1D1F]">{bank.bankName}</h3>
+                          <p className="text-xs text-[#6E6E73] truncate">
+                            {bank.organizationEmail}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`w-6 h-6 rounded-full border-[1.5px] flex items-center justify-center flex-shrink-0 transition-colors ${
+                          isPicked
+                            ? 'bg-[#0071E3] border-[#0071E3] text-white'
+                            : 'border-[#D1D5DB] text-transparent'
+                        }`}
+                      >
+                        <CheckCircle2 size={14} strokeWidth={2.4} />
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Centered Select Bank Button Outside List */}
+          {approvedBanks.length > 0 && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                disabled={!pickedOnboardingBank}
+                onClick={() => pickedOnboardingBank && handleOpenApply(pickedOnboardingBank)}
+                className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-semibold px-7 py-2.5 inline-flex items-center gap-2 shadow-sm transition-colors"
+              >
+                <span>
+                  {pickedOnboardingBank
+                    ? `Select Bank — ${pickedOnboardingBank.bankName}`
+                    : 'Select Bank'}
+                </span>
+                <span className="w-5 h-5 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
+                  <ChevronRight size={12} strokeWidth={2.4} />
+                </span>
+              </button>
+            </div>
+          )}
+
+          {/* Bank Management Account Creation Form */}
+          {selectedBank && (
+            <div className="bg-white rounded-[28px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.05] overflow-hidden">
+              <div className="px-6 py-5 border-b border-black/[0.06] flex items-center gap-3">
+                <BankLogoBadge bankName={selectedBank.bankName} size={36} />
+                <div>
+                  <h2 className="text-lg font-bold tracking-tight text-[#1D1D1F]">
+                    Account Creation Form — {selectedBank.bankName}
+                  </h2>
+                </div>
+              </div>
+              <form onSubmit={handleSubmitApplication} className="p-6 space-y-4">
+                {renderBankFormFields(selectedBank, formValues, setFormValues)}
+
+                <div className="pt-4 flex items-center justify-end border-t border-black/[0.06]">
+                  <button
+                    type="submit"
+                    disabled={submittingApp}
+                    className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-xs font-semibold py-2.5 px-6 inline-flex items-center gap-2 transition-colors"
+                  >
+                    {submittingApp ? (
+                      <Spinner size={15} color="white" />
+                    ) : (
+                      <>
+                        <span>Submit KYC Application</span>
+                        <span className="w-5 h-5 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
+                          <Send size={10} strokeWidth={2.2} />
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+        </main>
+      </div>
+    )
   }
 
   return (
@@ -771,6 +1093,94 @@ export default function CustomerDashboard() {
                 </div>
               </div>
 
+              {/* Available Partner Banks (Approved by Admin — Click a Bank to Create Account) */}
+              <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
+                <div className="px-6 py-4 border-b border-black/[0.06] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-[#6E6E73]">
+                      Available Partner Banks
+                    </p>
+                    <p className="text-xs text-[#86868B] mt-0.5">
+                      Select any Admin-approved bank below to open its account creation form.
+                    </p>
+                  </div>
+                  <span className="text-xs font-medium text-[#6E6E73]">
+                    {approvedBanks.length} available
+                  </span>
+                </div>
+                {approvedBanks.length === 0 ? (
+                  <div className="p-8 text-center text-sm text-[#6E6E73]">
+                    No approved banks are published yet.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-black/[0.06]">
+                    {approvedBanks.map((bank) => {
+                      const existing = myRequests.find(
+                        (r) =>
+                          r.bankId === bank.id &&
+                          (r.status === 'PENDING' || r.status === 'APPROVED')
+                      )
+                      const canApply = !existing
+                      return (
+                        <div
+                          key={bank.id}
+                          onClick={() => canApply && handleOpenApply(bank)}
+                          className={`p-5 sm:px-6 flex flex-wrap items-center justify-between gap-4 transition-colors ${
+                            canApply
+                              ? 'cursor-pointer hover:bg-[#F5F5F7]/70'
+                              : 'hover:bg-[#F5F5F7]/40'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <BankLogoBadge bankName={bank.bankName} size={40} />
+                            <div className="space-y-0.5 min-w-0">
+                              <h3 className="text-base sm:text-lg font-bold text-[#1D1D1F]">
+                                {bank.bankName}
+                              </h3>
+                              <p className="text-xs sm:text-sm text-[#6E6E73] truncate max-w-2xl">
+                                {bank.organizationEmail}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div>
+                            {existing?.status === 'APPROVED' ? (
+                              <span className="inline-flex items-center gap-2 rounded-full bg-[#ECECEE] text-[#1D1D1F] pl-2 pr-4 py-1.5 text-xs font-semibold">
+                                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                                  <CheckCircle2 size={12} strokeWidth={2.2} />
+                                </span>
+                                <span>Active</span>
+                              </span>
+                            ) : existing?.status === 'PENDING' ? (
+                              <span className="inline-flex items-center gap-2 rounded-full bg-[#ECECEE] text-[#1D1D1F] pl-2 pr-4 py-1.5 text-xs font-semibold">
+                                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                                  <Clock size={12} strokeWidth={2.2} />
+                                </span>
+                                <span>Pending Review</span>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleOpenApply(bank)
+                                }}
+                                className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
+                              >
+                                <span className="w-6 h-6 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
+                                  <Plus size={12} strokeWidth={2.4} />
+                                </span>
+                                <span>Open Account</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* Summary KPIs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div className="bg-white rounded-[20px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] flex items-start justify-between gap-3">
@@ -989,77 +1399,6 @@ export default function CustomerDashboard() {
                         ))}
                       </tbody>
                     </table>
-                  </div>
-                )}
-              </div>
-
-              {/* Approved Partner Banks Directory */}
-              <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
-                <div className="px-6 py-4 border-b border-black/[0.06]">
-                  <p className="text-xs font-semibold text-[#6E6E73]">
-                    Approved Partner Banks Directory
-                  </p>
-                </div>
-                {approvedBanks.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-[#6E6E73]">
-                    No approved banks are published yet.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-black/[0.06]">
-                    {approvedBanks.map((bank) => {
-                      const existing = myRequests.find(
-                        (r) =>
-                          r.bankId === bank.id &&
-                          (r.status === 'PENDING' || r.status === 'APPROVED')
-                      )
-                      return (
-                        <div
-                          key={bank.id}
-                          className="p-6 flex flex-wrap items-center justify-between gap-4 hover:bg-[#F5F5F7]/50 transition-colors"
-                        >
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-3">
-                              <h3 className="text-lg font-bold text-[#1D1D1F]">
-                                {bank.bankName}
-                              </h3>
-                              <StatusTag status={bank.status} />
-                            </div>
-                            <p className="text-sm text-[#6E6E73]">
-                              {bank.organizationEmail} • {bank.address}
-                            </p>
-                          </div>
-
-                          <div>
-                            {existing?.status === 'APPROVED' ? (
-                              <span className="inline-flex items-center gap-2 rounded-full bg-[#ECECEE] text-[#1D1D1F] pl-2 pr-4 py-1.5 text-xs font-semibold">
-                                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
-                                  <CheckCircle2 size={12} strokeWidth={2.2} />
-                                </span>
-                                <span>Active</span>
-                              </span>
-                            ) : existing?.status === 'PENDING' ? (
-                              <span className="inline-flex items-center gap-2 rounded-full bg-[#ECECEE] text-[#1D1D1F] pl-2 pr-4 py-1.5 text-xs font-semibold">
-                                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
-                                  <Clock size={12} strokeWidth={2.2} />
-                                </span>
-                                <span>Pending Review</span>
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleOpenApply(bank)}
-                                className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
-                              >
-                                <span className="w-6 h-6 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
-                                  <Plus size={12} strokeWidth={2.4} />
-                                </span>
-                                <span>Open Account</span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      )
-                    })}
                   </div>
                 )}
               </div>
@@ -1599,110 +1938,7 @@ export default function CustomerDashboard() {
             </div>
 
             <form onSubmit={handleSubmitApplication} className="p-6 overflow-y-auto space-y-4">
-              {(selectedBank.formSchema || []).map((field) => {
-                if (field.type === 'document' || field.type === 'file') {
-                  return (
-                    <DocumentUploadField
-                      key={field.name}
-                      label={field.label}
-                      required={field.required}
-                      value={formValues[field.name] || ''}
-                      onChange={(val) =>
-                        setFormValues((prev) => ({ ...prev, [field.name]: val }))
-                      }
-                      helperText={field.placeholder || 'Upload PDF or Image (PNG/JPG, max 2 MB)'}
-                    />
-                  )
-                }
-                if (field.type === 'photo') {
-                  return (
-                    <PhotoUploadField
-                      key={field.name}
-                      label={`${field.label}${field.required ? ' *' : ''}`}
-                      value={formValues[field.name] || ''}
-                      onChange={(val) =>
-                        setFormValues((prev) => ({ ...prev, [field.name]: val }))
-                      }
-                      hint="Upload or capture customer photo"
-                    />
-                  )
-                }
-                if (field.type === 'select' && field.options?.length) {
-                  return (
-                    <div key={field.name}>
-                      <label className="section-label block mb-1.5">
-                        {field.label}
-                        {field.required ? ' *' : ''}
-                      </label>
-                      <select
-                        className="input-field"
-                        value={formValues[field.name] || ''}
-                        onChange={(e) =>
-                          setFormValues((prev) => ({ ...prev, [field.name]: e.target.value }))
-                        }
-                      >
-                        {field.options.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )
-                }
-                if (field.type === 'textarea') {
-                  return (
-                    <div key={field.name}>
-                      <label className="section-label block mb-1.5">
-                        {field.label}
-                        {field.required ? ' *' : ''}
-                      </label>
-                      <textarea
-                        rows={3}
-                        className="input-field"
-                        placeholder={field.placeholder || ''}
-                        value={formValues[field.name] || ''}
-                        onChange={(e) =>
-                          setFormValues((prev) => ({ ...prev, [field.name]: e.target.value }))
-                        }
-                      />
-                    </div>
-                  )
-                }
-                return (
-                  <div key={field.name}>
-                    <label className="section-label block mb-1.5">
-                      {field.label}
-                      {field.required ? ' *' : ''}
-                    </label>
-                    <input
-                      type={field.type === 'date' ? 'date' : field.type === 'tel' ? 'tel' : 'text'}
-                      className="input-field"
-                      placeholder={field.placeholder || ''}
-                      value={formValues[field.name] || ''}
-                      onChange={async (e) => {
-                        const val = e.target.value
-                        setFormValues((prev) => ({ ...prev, [field.name]: val }))
-                        if (field.name.toLowerCase().includes('pincode')) {
-                          const pin = val.replace(/[^0-9]/g, '')
-                          if (pin.length === 6) {
-                            const geo = await lookupIndianPincode(pin)
-                            if (geo) {
-                              setFormValues((prev) => ({
-                                ...prev,
-                                [field.name]: pin,
-                                state: geo.state,
-                                district: geo.district,
-                                city: geo.city,
-                              }))
-                            }
-                          }
-                        }
-                      }}
-                    />
-                  </div>
-                )
-              })}
+              {renderBankFormFields(selectedBank, formValues, setFormValues)}
 
               <div className="pt-4 flex items-center justify-end gap-2.5 border-t border-black/[0.06]">
                 <button

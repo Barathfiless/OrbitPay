@@ -54,11 +54,13 @@ export async function lookupIndianPincode(rawPin) {
         ? entry.PostOffice[0]
         : null
       if (po) {
+        const talukVal = po.Block && po.Block !== 'NA' ? po.Block : po.Division || po.Name || po.District || ''
         return {
           pincode: pin,
           state: po.State || '',
           district: po.District || '',
-          city: po.Block && po.Block !== 'NA' ? po.Block : po.Division || po.Name || po.District || '',
+          city: talukVal,
+          taluk: talukVal,
         }
       }
     }
@@ -67,11 +69,13 @@ export async function lookupIndianPincode(rawPin) {
   }
 
   if (EXACT_PINCODE_FALLBACK[pin]) {
-    return { pincode: pin, ...EXACT_PINCODE_FALLBACK[pin] }
+    const fb = EXACT_PINCODE_FALLBACK[pin]
+    return { pincode: pin, ...fb, taluk: fb.city }
   }
   const p3 = pin.slice(0, 3)
   if (PREFIX_3_FALLBACK[p3]) {
-    return { pincode: pin, ...PREFIX_3_FALLBACK[p3] }
+    const fb = PREFIX_3_FALLBACK[p3]
+    return { pincode: pin, ...fb, taluk: fb.city }
   }
   return null
 }

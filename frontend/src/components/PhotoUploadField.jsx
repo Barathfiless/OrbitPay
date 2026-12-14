@@ -119,8 +119,8 @@ export default function PhotoUploadField({
   return (
     <div className="space-y-1.5">
       {label && (
-        <label className="block section-label">
-          {label} {required && <span className="text-[#DC2626]">*</span>}
+        <label className="block text-xs font-medium text-[#6E6E73]">
+          {label} {required && <span className="text-[#FF3B30]">*</span>}
         </label>
       )}
 
@@ -211,26 +211,23 @@ export default function PhotoUploadField({
         )}
 
         {!cameraOpen && !value && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="btn-secondary"
-              >
-                <Upload size={13} />
-                Upload Photo
-              </button>
-              <button
-                type="button"
-                onClick={handleOpenCamera}
-                className="btn-secondary"
-              >
-                <Camera size={13} />
-                Capture Photo
-              </button>
-            </div>
-            <span className="text-sm text-[#6B7280]">{helperText}</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-medium px-4 py-2 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            >
+              <Upload size={13} strokeWidth={2} />
+              <span>Upload Photo</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenCamera}
+              className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-medium px-4 py-2 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            >
+              <Camera size={13} strokeWidth={2} />
+              <span>Capture Photo</span>
+            </button>
           </div>
         )}
       </div>
