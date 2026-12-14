@@ -18,7 +18,7 @@ public class AuditService {
         this.auditLogRepository = auditLogRepository;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRED)
     public void record(Long actorUserId, AuditAction action, String targetType, String targetId, String details) {
         try {
             AuditEntry entry = new AuditEntry(actorUserId, action, targetType, targetId, details);

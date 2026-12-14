@@ -235,8 +235,8 @@ function OrbitPaymentsStage() {
             Banking
           </div>
           <div className="mr-auto max-w-[88%] rounded-2xl rounded-bl-sm bg-[#2c2c2e] px-4 py-3 text-white/90 text-[13px] leading-relaxed">
-            <p className="font-semibold text-[#2997ff]">USERNAME: Demo Merchant</p>
-            <p className="text-white/70">PHONE NO.: 9876543210</p>
+            <p className="font-semibold text-[#2997ff]">USERNAME: Account Holder</p>
+            <p className="text-white/70">PHONE NO.: Registered Mobile</p>
             <p className="mt-1.5 text-white/85">1. Balance · 2. Send Money · 3. Mini-Statements · 4. PIN Change</p>
           </div>
         </div>
@@ -499,7 +499,7 @@ export default function LandingPage() {
         <div className="mx-auto max-w-[980px] px-5 sm:px-[22px] pt-5 pb-8">
           <p className="pb-4 border-b border-[#d2d2d7]">
             OrbitPay is a role-based banking workspace for customers, bank teams, and administrators.
-            Demo sign-in is available on the account page. Transfers and account opening require verification.
+            Sign in or create an account to get started. Transfers and account opening require verification.
           </p>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-8 py-6 border-b border-[#d2d2d7]">

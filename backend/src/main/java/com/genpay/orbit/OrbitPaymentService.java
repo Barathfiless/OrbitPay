@@ -32,6 +32,7 @@ import com.genpay.user.UserStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -116,25 +117,30 @@ public class OrbitPaymentService {
 
         OrbitSmsSession session = sessionRepository.findBySessionKey(key).orElse(null);
         if (session == null) {
-            session = new OrbitSmsSession(
-                    key,
-                    !normalizedPhone.isBlank() ? normalizedPhone : null,
-                    matchedUser != null ? matchedUser.getId() : null
-            );
-            session = sessionRepository.save(session);
-
-            // Seed initial greeting if not auto-kicking off right away
-            if (request == null || !request.autoKickoff()) {
-                appendSystemMessage(
-                        session,
-                        "Orbit Payments Offline SMS Gateway ready.\nSend \"Banking\" or tap Click me to start.",
-                        OrbitSmsState.IDLE,
-                        List.of(
-                                new OrbitMenuOption("Banking", "Banking", "primary"),
-                                new OrbitMenuOption("Cancel", "Cancel", "danger")
-                        ),
-                        null
+            try {
+                session = new OrbitSmsSession(
+                        key,
+                        !normalizedPhone.isBlank() ? normalizedPhone : null,
+                        matchedUser != null ? matchedUser.getId() : null
                 );
+                session = sessionRepository.save(session);
+
+                // Seed initial greeting if not auto-kicking off right away
+                if (request == null || !request.autoKickoff()) {
+                    appendSystemMessage(
+                            session,
+                            "Orbit Payments Offline SMS Gateway ready.\nSend \"Banking\" or tap Click me to start.",
+                            OrbitSmsState.IDLE,
+                            List.of(
+                                    new OrbitMenuOption("Banking", "Banking", "primary"),
+                                    new OrbitMenuOption("Cancel", "Cancel", "danger")
+                            ),
+                            null
+                    );
+                }
+            } catch (DataIntegrityViolationException concurrentEx) {
+                session = sessionRepository.findBySessionKey(key)
+                        .orElseThrow(() -> concurrentEx);
             }
         } else if (!normalizedPhone.isBlank()) {
             session.setPhoneNumber(normalizedPhone);
@@ -957,6 +963,14 @@ public class OrbitPaymentService {
         for (UpiProfile p : upiProfileRepository.findAllByActiveTrueOrderByCreatedAtDesc()) {
             if (phonesMatch(digits, p.getPhoneNumber())) {
                 return userRepository.findById(p.getUserId());
+            }
+        }
+        for (BankAccountRequest req : bankAccountRequestRepository.findAll()) {
+            if (req.getStatus() == BankAccountRequestStatus.APPROVED) {
+                String formPhone = extractPhoneFromFormData(req.getFormDataJson());
+                if (formPhone != null && phonesMatch(digits, formPhone)) {
+                    return userRepository.findById(req.getCustomerUserId());
+                }
             }
         }
         return Optional.empty();

@@ -657,7 +657,7 @@ export default function GpayUpiView({
                           {bank.accountApproved ? (
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-xs font-semibold">
                               <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                              Account {bank.accountNumber}
+                              Account Approved
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-xs font-semibold">
@@ -731,69 +731,11 @@ export default function GpayUpiView({
   // ─── ACTIVE GPAY UPI WORKSPACE ────────────────────────────────────────────
   return (
     <div className="space-y-6">
-      {/* Top GPay Identity Hero Card */}
+      {/* Top GPay Quick Actions Card */}
       <div className="bg-white rounded-[24px] p-6 sm:p-7 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04]">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] border border-black/[0.06] px-3 py-1 text-xs font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                UPI Active
-              </span>
-              <span className="text-xs font-medium text-[#6E6E73]">
-                {upiProfile.bankName} • A/C {upiProfile.accountNumber}
-              </span>
-              <span className="text-xs font-mono text-[#6E6E73]">
-                Phone: {upiProfile.phoneNumber}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div>
-                <p className="text-xs font-semibold text-[#6E6E73]">
-                  Your OrbitPay UPI ID
-                </p>
-                <div className="flex items-center gap-2.5 mt-1">
-                  <h2 className="text-xl sm:text-2xl font-bold text-[#1D1D1F] tracking-tight font-mono">
-                    {upiProfile.upiId}
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={handleCopyUpiId}
-                    className="inline-flex items-center gap-2 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] pl-1.5 pr-3.5 py-1 text-xs font-semibold transition-colors"
-                  >
-                    <span className="w-5 h-5 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
-                      {copiedId ? (
-                        <Check size={10} strokeWidth={2.4} />
-                      ) : (
-                        <Copy size={10} strokeWidth={2.1} />
-                      )}
-                    </span>
-                    <span>{copiedId ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4 pt-1 text-sm text-[#6E6E73]">
-              <span>
-                Available Balance:{' '}
-                <strong className="text-[#1D1D1F] font-bold tabular-nums">
-                  {wallet?.formattedBalance || '₹0.00'}
-                </strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowSetup(true)}
-                className="text-xs font-semibold text-[#0071E3] hover:underline"
-              >
-                Switch Linked Bank
-              </button>
-            </div>
-          </div>
-
+        <div className="flex flex-col items-center justify-center gap-4">
           {/* Apple-Style Monochrome + Apple Blue Quick Actions */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full max-w-2xl mx-auto">
             <button
               type="button"
               onClick={() => {
@@ -804,9 +746,9 @@ export default function GpayUpiView({
                 setQuickPin('')
                 setQuickModal('pay')
               }}
-              className="flex flex-col items-center justify-center gap-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white px-4 py-3 text-xs font-semibold shadow-sm transition-colors"
+              className="flex flex-col items-center justify-center gap-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white px-4 py-3.5 text-xs font-semibold shadow-sm transition-colors"
             >
-              <span className="w-7 h-7 rounded-full border-[1.5px] border-white/85 text-white flex items-center justify-center">
+              <span className="w-7 h-7 rounded-lg border-[1.5px] border-white/85 text-white flex items-center justify-center">
                 <Send size={13} strokeWidth={2.1} />
               </span>
               <span>Pay UPI / Phone</span>
@@ -821,9 +763,9 @@ export default function GpayUpiView({
                 setQuickNote('')
                 setQuickModal('request')
               }}
-              className="flex flex-col items-center justify-center gap-2 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] px-4 py-3 text-xs font-semibold transition-colors"
+              className="flex flex-col items-center justify-center gap-2 rounded-xl bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] px-4 py-3.5 text-xs font-semibold transition-colors"
             >
-              <span className="w-7 h-7 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+              <span className="w-7 h-7 rounded-lg border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
                 <HandCoins size={13} strokeWidth={2.1} />
               </span>
               <span>Request Money</span>
@@ -836,9 +778,9 @@ export default function GpayUpiView({
                 setResolvedPeer(null)
                 setQuickModal('scan')
               }}
-              className="flex flex-col items-center justify-center gap-2 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] px-4 py-3 text-xs font-semibold transition-colors"
+              className="flex flex-col items-center justify-center gap-2 rounded-xl bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] px-4 py-3.5 text-xs font-semibold transition-colors"
             >
-              <span className="w-7 h-7 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+              <span className="w-7 h-7 rounded-lg border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
                 <ScanLine size={13} strokeWidth={2.1} />
               </span>
               <span>Scan / Pay QR</span>
@@ -847,20 +789,28 @@ export default function GpayUpiView({
             <button
               type="button"
               onClick={() => setShowQrModal(true)}
-              className="flex flex-col items-center justify-center gap-2 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] px-4 py-3 text-xs font-semibold transition-colors"
+              className="flex flex-col items-center justify-center gap-2 rounded-xl bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] px-4 py-3.5 text-xs font-semibold transition-colors"
             >
-              <span className="w-7 h-7 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+              <span className="w-7 h-7 rounded-lg border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
                 <QrCode size={13} strokeWidth={2.1} />
               </span>
               <span>My QR Code</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setShowSetup(true)}
+            className="text-xs font-semibold text-[#0071E3] hover:underline"
+          >
+            Switch Linked Bank
+          </button>
         </div>
       </div>
 
-      {/* Sub-navigation Bar (Apple Segmented Pill) */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-full bg-[#ECECEE] p-1">
+      {/* Sub-navigation Bar (Centered) */}
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <div className="inline-flex rounded-xl bg-[#ECECEE] p-1">
           {[
             { id: 'chats', label: 'People & Chats', icon: MessageCircle },
             { id: 'history', label: `Payment History (${transfers.length})`, icon: History },
@@ -873,13 +823,13 @@ export default function GpayUpiView({
                 key={tab.id}
                 type="button"
                 onClick={() => setSubTab(tab.id)}
-                className={`inline-flex items-center gap-2 rounded-full pl-1.5 pr-4 py-1.5 text-xs font-semibold transition-all ${
+                className={`inline-flex items-center gap-2 rounded-lg pl-2 pr-4 py-1.5 text-xs font-semibold transition-all ${
                   active
                     ? 'bg-white text-[#1D1D1F] shadow-sm'
                     : 'text-[#6E6E73] hover:text-[#1D1D1F]'
                 }`}
               >
-                <span className="w-5 h-5 rounded-full border-[1.5px] border-current/70 flex items-center justify-center">
+                <span className="w-5 h-5 rounded-md border-[1.5px] border-current/70 flex items-center justify-center">
                   <Icon size={11} strokeWidth={2.1} />
                 </span>
                 <span>{tab.label}</span>
@@ -894,9 +844,9 @@ export default function GpayUpiView({
             loadUpiState()
             if (activePeer?.userId) loadThread(activePeer.userId)
           }}
-          className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] pl-2 pr-4 py-1.5 text-xs font-semibold inline-flex items-center gap-2 transition-colors"
+          className="rounded-xl bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] pl-2 pr-4 py-1.5 text-xs font-semibold inline-flex items-center gap-2 transition-colors"
         >
-          <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+          <span className="w-6 h-6 rounded-lg border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
             <RefreshCw size={11} strokeWidth={2.2} />
           </span>
           <span>Sync Chats</span>
@@ -906,48 +856,6 @@ export default function GpayUpiView({
       {/* ─── TAB 1: GPAY PEOPLE & CHATS ─────────────────────────────────────── */}
       {subTab === 'chats' && (
         <div className="space-y-5">
-          {/* GPay Horizontal People Strip */}
-          {contacts.length > 0 && (
-            <div className="panel p-4">
-              <p className="section-label mb-3">People on OrbitPay</p>
-              <div className="flex items-center gap-4 overflow-x-auto pb-1">
-                {contacts.slice(0, 12).map((c) => {
-                  const selected = activePeer?.userId === c.userId
-                  return (
-                    <button
-                      key={c.userId}
-                      type="button"
-                      onClick={() => {
-                        setActivePeer(c)
-                        setComposerMode(null)
-                      }}
-                      className="flex flex-col items-center gap-1.5 min-w-[74px] group"
-                    >
-                      <div
-                        className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-sm transition-all ${avatarTone(
-                          c.displayName
-                        )} ${
-                          selected
-                            ? 'ring-2 ring-[#0071E3] ring-offset-2 scale-105'
-                            : 'group-hover:scale-105'
-                        }`}
-                      >
-                        {getInitials(c.displayName)}
-                      </div>
-                      <span
-                        className={`text-xs truncate max-w-[76px] ${
-                          selected ? 'font-bold text-[#0071E3]' : 'font-medium text-[#374151]'
-                        }`}
-                      >
-                        {c.displayName.split(' ')[0]}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
           {/* Split Chat & Payment Thread */}
           <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
             {/* Contacts Column */}

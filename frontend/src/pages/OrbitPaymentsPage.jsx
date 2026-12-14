@@ -36,21 +36,6 @@ const GATEWAY_NUMBER = '+919800098000'
 const GATEWAY_DISPLAY = '+91 98000 98000'
 const SESSION_STORAGE_KEY = 'orbit_payments_sms_session_key'
 
-const DEMO_ACCOUNTS = [
-  {
-    name: 'Demo Merchant',
-    phone: '9876543210',
-    accNo: 'ORBIT0100001',
-    pinHint: '1234',
-  },
-  {
-    name: 'Arjun Mehta',
-    phone: '9123456780',
-    accNo: 'ORBIT0100002',
-    pinHint: '1234',
-  },
-]
-
 const TUTORIALS = [
   {
     id: 'kickoff',
@@ -62,7 +47,7 @@ const TUTORIALS = [
       { who: 'USER', text: 'Banking' },
       {
         who: 'SYSTEM',
-        text: 'USERNAME: Demo Merchant\nPHONE NO.: 9876543210\n1. Balance\n2. Send Money\n3. Mini-Statements\n4. PIN Change',
+        text: 'USERNAME: Account Holder\nPHONE NO.: Registered Mobile\n1. Balance\n2. Send Money\n3. Mini-Statements\n4. PIN Change',
       },
     ],
     command: 'Banking',
@@ -77,7 +62,7 @@ const TUTORIALS = [
       { who: 'USER', text: '1' },
       { who: 'SYSTEM', text: 'Enter your 4–6 digit PIN Number for access:' },
       { who: 'USER', text: '••••' },
-      { who: 'SYSTEM', text: 'Available Balance: ₹25,000.00 (ACTIVE)' },
+      { who: 'SYSTEM', text: 'Available Balance: ₹X,XXX.XX (ACTIVE)' },
     ],
     command: '1',
   },
@@ -91,7 +76,7 @@ const TUTORIALS = [
       { who: 'USER', text: '3' },
       { who: 'SYSTEM', text: 'Enter your 4–6 digit PIN Number for access:' },
       { who: 'USER', text: '••••' },
-      { who: 'SYSTEM', text: '1) -₹250.00 | Orbit Payments SMS\n2) +₹25,000.00 | Opening Credit' },
+      { who: 'SYSTEM', text: '1) -₹250.00 | Orbit Payments SMS\n2) +₹1,000.00 | Bank Credit' },
     ],
     command: '3',
   },
@@ -104,7 +89,7 @@ const TUTORIALS = [
     preview: [
       { who: 'USER', text: '2' },
       { who: 'SYSTEM', text: 'Enter Recipient Acc.no & Mobile Number' },
-      { who: 'USER', text: 'ORBIT0100002 -> 9123456780' },
+      { who: 'USER', text: 'Recipient Acc.no -> Recipient Mobile' },
       { who: 'SYSTEM', text: 'Details validated! Enter Amount & PIN -> Transaction done!' },
     ],
     command: '2',
@@ -117,9 +102,9 @@ const TUTORIALS = [
     icon: CheckCircle2,
     preview: [
       { who: 'USER', text: '250' },
-      { who: 'SYSTEM', text: 'Sending ₹250.00 to Arjun Mehta. Enter PIN:' },
+      { who: 'SYSTEM', text: 'Sending ₹250.00 to Recipient. Enter PIN:' },
       { who: 'USER', text: '••••' },
-      { who: 'SYSTEM', text: 'Transaction done! Remaining Balance: ₹24,750.00' },
+      { who: 'SYSTEM', text: 'Transaction done! Remaining Balance updated.' },
     ],
     command: '2',
   },
@@ -173,7 +158,7 @@ export default function OrbitPaymentsPage() {
   const { token, user } = useAuth()
   const [searchParams] = useSearchParams()
 
-  const [phoneNumber, setPhoneNumber] = useState('9876543210')
+  const [phoneNumber, setPhoneNumber] = useState('')
   const [userContext, setUserContext] = useState(null)
   const [session, setSession] = useState(null)
   const [sessionKey, setSessionKey] = useState(() => localStorage.getItem(SESSION_STORAGE_KEY) || '')
@@ -247,13 +232,20 @@ export default function OrbitPaymentsPage() {
           setSessionKey(fresh.sessionKey)
           localStorage.setItem(SESSION_STORAGE_KEY, fresh.sessionKey)
         } catch (err) {
-          toast.error(err.response?.data?.message || 'Unable to start Orbit Payments session')
+          if (mounted) {
+            toast.error(err.response?.data?.message || 'Unable to start Orbit Payments session', {
+              id: 'orbit-init-err',
+            })
+          }
         }
       } finally {
         if (mounted) setLoadingSession(false)
       }
     }
     init()
+    return () => {
+      mounted = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -491,24 +483,6 @@ export default function OrbitPaymentsPage() {
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-[11px] text-white/50">Quick select:</span>
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.phone}
-                    type="button"
-                    onClick={() => setPhoneNumber(acc.phone)}
-                    className={`rounded-full px-3 py-1 text-[11px] font-medium border transition-colors ${
-                      phoneNumber.replace(/[^0-9]/g, '').endsWith(acc.phone)
-                        ? 'bg-[#2997ff]/25 border-[#2997ff] text-white'
-                        : 'bg-white/5 border-white/15 text-white/70 hover:text-white'
-                    }`}
-                  >
-                    {acc.name} ({acc.phone})
-                  </button>
-                ))}
-              </div>
-
               {redirectTriggered && (
                 <div className="rounded-xl bg-[#0071e3]/15 border border-[#2997ff]/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
                   <span className="text-white/90">
@@ -550,8 +524,8 @@ export default function OrbitPaymentsPage() {
                 </div>
                 <div className="mr-auto max-w-[88%] rounded-2xl rounded-bl-sm bg-[#2c2c2e] px-3.5 py-2.5 text-white/95 space-y-1">
                   <p className="font-semibold text-[#2997ff]">Orbit Payments Banking</p>
-                  <p className="text-[12px] text-white/80">USERNAME: Demo Merchant</p>
-                  <p className="text-[12px] text-white/80">PHONE NO.: 9876543210</p>
+                  <p className="text-[12px] text-white/80">USERNAME: Account Holder</p>
+                  <p className="text-[12px] text-white/80">PHONE NO.: Registered Mobile</p>
                   <div className="pt-1 text-[12px] text-white/90 space-y-0.5">
                     <p>1. Balance</p>
                     <p>2. Send Money</p>
@@ -646,8 +620,8 @@ export default function OrbitPaymentsPage() {
                   Banking
                 </div>
                 <div className="rounded-xl bg-[#f5f5f7] p-2.5 text-[#1d1d1f] leading-snug">
-                  <p className="font-semibold text-[#0071e3]">Demo Merchant</p>
-                  <p className="text-[#6e6e73]">9876543210</p>
+                  <p className="font-semibold text-[#0071e3]">Account Holder</p>
+                  <p className="text-[#6e6e73]">Registered Mobile</p>
                   <p className="mt-1">1. Balance · 2. Send Money</p>
                 </div>
               </div>
@@ -729,11 +703,11 @@ export default function OrbitPaymentsPage() {
             <div className="mx-auto w-full max-w-[260px] rounded-t-[24px] bg-white/95 backdrop-blur p-4 space-y-2 shadow-lg">
               <div className="flex items-center justify-between text-[11px] font-mono bg-[#f5f5f7] rounded-xl px-3 py-2">
                 <span className="text-[#6e6e73]">Acc.no</span>
-                <span className="font-semibold text-[#1d1d1f]">ORBIT0100002</span>
+                <span className="font-semibold text-[#1d1d1f]">Recipient Acc.no</span>
               </div>
               <div className="flex items-center justify-between text-[11px] font-mono bg-[#f5f5f7] rounded-xl px-3 py-2">
                 <span className="text-[#6e6e73]">Mobile</span>
-                <span className="font-semibold text-[#1d1d1f]">9123456780</span>
+                <span className="font-semibold text-[#1d1d1f]">Registered Mobile</span>
               </div>
               <div className="rounded-xl bg-[#ECFDF5] text-[#059669] px-3 py-2 text-[11px] font-semibold flex items-center gap-1.5">
                 <CheckCircle2 size={13} />
@@ -778,7 +752,7 @@ export default function OrbitPaymentsPage() {
                     <span>Transaction done!</span>
                   </p>
                   <p>Sent: ₹250.00</p>
-                  <p className="text-[10px] text-[#059669]">To: Arjun Mehta</p>
+                  <p className="text-[10px] text-[#059669]">To: Verified Recipient</p>
                 </div>
               </div>
             </div>
@@ -992,20 +966,7 @@ export default function OrbitPaymentsPage() {
               </p>
 
               <div className="space-y-2 text-[12px]">
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <div key={acc.accNo} className="rounded-xl bg-[#f5f5f7] p-3 space-y-1">
-                    <div className="flex items-center justify-between font-semibold text-[#1d1d1f]">
-                      <span>{acc.name}</span>
-                      <span className="text-[#059669] text-[11px]">PIN: {acc.pinHint}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-[#6e6e73] font-mono text-[11px]">
-                      <span>Acc.no: {acc.accNo}</span>
-                      <span>Mob: {acc.phone}</span>
-                    </div>
-                  </div>
-                ))}
-
-                {userContext?.accounts?.length > 0 && (
+                {userContext?.accounts?.length > 0 ? (
                   <div className="rounded-xl bg-[#EEF2FF] p-3 space-y-1">
                     <p className="font-semibold text-[#0071e3] text-[11px]">Your Linked Accounts</p>
                     {userContext.accounts.map((a) => (
@@ -1013,6 +974,10 @@ export default function OrbitPaymentsPage() {
                         Acc.no: {a.accountNumber} • Mob: {userContext.phoneNumber || '—'}
                       </p>
                     ))}
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-[#f5f5f7] p-3 text-[11px] text-[#6e6e73]">
+                    Sign in to view your approved bank account numbers, or enter any registered customer&apos;s Acc.no and Mobile Number in chat.
                   </div>
                 )}
 
@@ -1030,157 +995,175 @@ export default function OrbitPaymentsPage() {
             </div>
           </div>
 
-          {/* Right Panel: Interactive SMS Phone Messenger */}
-          <div className="lg:col-span-8">
-            <div className="rounded-[28px] bg-white border border-black/[0.08] shadow-[0_20px_50px_rgba(0,0,0,0.08)] overflow-hidden flex flex-col h-[660px]">
-              {/* Messenger Top Bar */}
-              <div className="px-5 py-4 bg-[#f5f5f7] border-b border-black/[0.08] flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-[#1d1d1f] text-white flex items-center justify-center font-semibold text-sm">
-                    OP
+          {/* Right Panel: Interactive Phone UI Messenger */}
+          <div className="lg:col-span-8 flex justify-center">
+            <div className="w-full max-w-[410px] rounded-[52px] bg-[#1c1c1e] p-[12px] shadow-[0_32px_80px_rgba(0,0,0,0.28),0_0_0_1px_rgba(255,255,255,0.08)] relative">
+              {/* Side hardware buttons */}
+              <div className="hidden sm:block absolute -left-[3px] top-[115px] w-[3px] h-7 rounded-l bg-[#3a3a3c]" />
+              <div className="hidden sm:block absolute -left-[3px] top-[160px] w-[3px] h-12 rounded-l bg-[#3a3a3c]" />
+              <div className="hidden sm:block absolute -left-[3px] top-[218px] w-[3px] h-12 rounded-l bg-[#3a3a3c]" />
+              <div className="hidden sm:block absolute -right-[3px] top-[175px] w-[3px] h-16 rounded-r bg-[#3a3a3c]" />
+
+              {/* Inner Phone Screen */}
+              <div className="rounded-[40px] bg-white overflow-hidden flex flex-col h-[720px] border border-black/15">
+                {/* iOS Status Bar + Dynamic Island */}
+                <div className="px-6 pt-3 pb-2 bg-[#f5f5f7] flex items-center justify-between text-[11px] font-semibold text-[#1d1d1f] shrink-0">
+                  <span className="tabular-nums">9:41</span>
+                  <div className="w-[104px] h-[26px] rounded-full bg-black flex items-center justify-end pr-2.5">
+                    <span className="w-2 h-2 rounded-full bg-[#1a1a2e] ring-1 ring-white/15" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-[15px] font-semibold text-[#1d1d1f]">
-                        Orbit Payments Messenger
-                      </h3>
+                  <div className="flex items-center gap-1.5 text-[10px]">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-semibold ${
+                        sseConnected ? 'bg-[#ECFDF5] text-[#059669]' : 'bg-[#FEF3C7] text-[#B45309]'
+                      }`}
+                    >
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          sseConnected
-                            ? 'bg-[#ECFDF5] text-[#059669]'
-                            : 'bg-[#FEF3C7] text-[#B45309]'
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          sseConnected ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
                         }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            sseConnected ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
-                          }`}
-                        />
-                        {sseConnected ? 'SSE Live' : 'Syncing'}
-                      </span>
-                    </div>
-                    <p className="text-[12px] text-[#6e6e73] font-mono">
-                      SMS Gateway {GATEWAY_DISPLAY} • Offline Banking Bot
-                    </p>
+                      />
+                      {sseConnected ? 'SMS' : 'Sync'}
+                    </span>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => sendCommand('Cancel')}
-                  disabled={sending}
-                  className="rounded-full bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#DC2626] border border-[#FECACA] px-3.5 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1 transition-colors"
-                >
-                  <XCircle size={13} />
-                  <span>Cancel</span>
-                </button>
-              </div>
-
-              {/* Message Thread */}
-              <div className="flex-1 overflow-y-auto px-5 py-5 space-y-3 bg-[#fafafa]">
-                {loadingSession && !session ? (
-                  <div className="h-full flex items-center justify-center text-[14px] text-[#6e6e73]">
-                    Connecting to Orbit Payments real-time SMS gateway...
+                {/* Phone Messages App Header */}
+                <div className="px-4 pb-3 pt-1 bg-[#f5f5f7] border-b border-black/[0.08] flex items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-full bg-[#1d1d1f] text-white flex items-center justify-center font-semibold text-xs shrink-0">
+                      OP
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-[14px] font-semibold text-[#1d1d1f] truncate">
+                        Orbit Payments
+                      </h3>
+                      <p className="text-[11px] text-[#6e6e73] font-mono truncate">
+                        {GATEWAY_DISPLAY}
+                      </p>
+                    </div>
                   </div>
-                ) : (
-                  (session?.messages || []).map((msg) => {
-                    const isUser = msg.sender === 'USER'
-                    const isTxDone = msg.metadata?.transactionDone
-                    const isErr = msg.metadata?.validationError
 
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-                      >
+                  <button
+                    type="button"
+                    onClick={() => sendCommand('Cancel')}
+                    disabled={sending}
+                    className="rounded-full bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#DC2626] border border-[#FECACA] px-3 py-1 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors shrink-0"
+                  >
+                    <XCircle size={12} />
+                    <span>Cancel</span>
+                  </button>
+                </div>
+
+                {/* SMS Message Thread */}
+                <div className="flex-1 overflow-y-auto px-3.5 py-4 space-y-3 bg-[#f9f9fb]">
+                  {loadingSession && !session ? (
+                    <div className="h-full flex items-center justify-center text-[13px] text-[#6e6e73] text-center px-4">
+                      Connecting to Orbit Payments real-time SMS gateway...
+                    </div>
+                  ) : (
+                    (session?.messages || []).map((msg) => {
+                      const isUser = msg.sender === 'USER'
+                      const isTxDone = msg.metadata?.transactionDone
+                      const isErr = msg.metadata?.validationError
+
+                      return (
                         <div
-                          className={`max-w-[85%] sm:max-w-[75%] rounded-[20px] px-4 py-3 text-[13.5px] leading-relaxed whitespace-pre-line shadow-sm ${
-                            isUser
-                              ? 'bg-[#0071e3] text-white rounded-br-sm'
-                              : isErr
-                                ? 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] rounded-bl-sm'
-                                : isTxDone
-                                  ? 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] rounded-bl-sm'
-                                  : 'bg-white text-[#1d1d1f] border border-black/[0.07] rounded-bl-sm'
-                          }`}
+                          key={msg.id}
+                          className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
                         >
-                          {isTxDone && (
-                            <div className="flex items-center gap-1.5 text-[#059669] font-semibold text-[12px] mb-1">
-                              <CheckCircle2 size={14} />
-                              <span>Confirmed</span>
-                            </div>
-                          )}
-                          {msg.body}
+                          <div
+                            className={`max-w-[84%] rounded-[18px] px-3.5 py-2.5 text-[13px] leading-snug whitespace-pre-line shadow-[0_1px_2px_rgba(0,0,0,0.06)] ${
+                              isUser
+                                ? 'bg-[#007aff] text-white rounded-br-[4px]'
+                                : isErr
+                                  ? 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] rounded-bl-[4px]'
+                                  : isTxDone
+                                    ? 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] rounded-bl-[4px]'
+                                    : 'bg-[#e9e9eb] text-[#1d1d1f] rounded-bl-[4px]'
+                            }`}
+                          >
+                            {isTxDone && (
+                              <div className="flex items-center gap-1 text-[#059669] font-semibold text-[11px] mb-1">
+                                <CheckCircle2 size={13} />
+                                <span>Confirmed</span>
+                              </div>
+                            )}
+                            {msg.body}
+                          </div>
+                          <span className="mt-1 px-1 text-[10px] text-[#86868b]">
+                            {isUser ? 'Delivered' : 'Orbit Payments'} • {formatTime(msg.createdAt)}
+                          </span>
                         </div>
-                        <span className="mt-1 px-1 text-[10px] text-[#86868b]">
-                          {isUser ? 'You' : 'Orbit Payments'} • {formatTime(msg.createdAt)}
-                        </span>
-                      </div>
+                      )
+                    })
+                  )}
+                  <div ref={chatEndRef} />
+                </div>
+
+                {/* Interactive Menu Quick Buttons (Always includes Cancel in every menu!) */}
+                <div className="px-3.5 py-2.5 bg-white border-t border-black/[0.06] flex flex-wrap items-center gap-1.5 shrink-0">
+                  {menuOptionsWithCancel.map((opt) => {
+                    const isCancel =
+                      opt.variant === 'danger' || opt.value?.toLowerCase() === 'cancel'
+                    const isPrimary = opt.variant === 'primary'
+                    return (
+                      <button
+                        key={`${opt.label}-${opt.value}`}
+                        type="button"
+                        disabled={sending}
+                        onClick={() => sendCommand(opt.value)}
+                        className={`rounded-full px-3 py-1 text-[11.5px] font-semibold transition-all active:scale-[0.97] ${
+                          isCancel
+                            ? 'bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#DC2626] border border-[#FECACA]'
+                            : isPrimary
+                              ? 'bg-[#007aff] hover:bg-[#0066d6] text-white'
+                              : 'bg-[#f2f2f7] hover:bg-[#e5e5ea] text-[#1d1d1f] border border-black/[0.08]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
                     )
-                  })
-                )}
-                <div ref={chatEndRef} />
-              </div>
+                  })}
+                </div>
 
-              {/* Interactive Menu Quick Buttons (Always includes Cancel in every menu!) */}
-              <div className="px-5 py-3 bg-white border-t border-black/[0.06] flex flex-wrap items-center gap-2">
-                {menuOptionsWithCancel.map((opt) => {
-                  const isCancel =
-                    opt.variant === 'danger' || opt.value?.toLowerCase() === 'cancel'
-                  const isPrimary = opt.variant === 'primary'
-                  return (
-                    <button
-                      key={`${opt.label}-${opt.value}`}
-                      type="button"
-                      disabled={sending}
-                      onClick={() => sendCommand(opt.value)}
-                      className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-all active:scale-[0.97] ${
-                        isCancel
-                          ? 'bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#DC2626] border border-[#FECACA]'
-                          : isPrimary
-                            ? 'bg-[#0071e3] hover:bg-[#0077ed] text-white'
-                            : 'bg-[#f5f5f7] hover:bg-[#e8e8ed] text-[#1d1d1f] border border-black/[0.08]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  )
-                })}
-              </div>
-
-              {/* Composer */}
-              <form
-                onSubmit={handleSubmitForm}
-                className="px-4 py-3.5 bg-[#f5f5f7] border-t border-black/[0.08] flex items-center gap-2.5"
-              >
-                {isPinInput && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#1d1d1f] text-white px-2.5 py-1 text-[11px] font-medium shrink-0">
-                    <Lock size={11} />
-                    <span>PIN</span>
-                  </span>
-                )}
-                <input
-                  ref={inputRef}
-                  type={isPinInput ? 'password' : 'text'}
-                  inputMode={isPinInput ? 'numeric' : 'text'}
-                  value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  placeholder={
-                    isPinInput
-                      ? 'Enter 4–6 digit PIN...'
-                      : 'Type "Banking", option (1-4), Acc.no, Mobile, or "Cancel"...'
-                  }
-                  className="flex-1 rounded-full bg-white border border-black/[0.1] px-4 py-2.5 text-[14px] text-[#1d1d1f] placeholder-[#86868b] focus:outline-none focus:border-[#0071e3]"
-                />
-                <button
-                  type="submit"
-                  disabled={sending || !inputText.trim()}
-                  className="h-10 w-10 rounded-full bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-45 text-white flex items-center justify-center transition-colors shrink-0"
-                  aria-label="Send SMS"
+                {/* iMessage-Style Composer */}
+                <form
+                  onSubmit={handleSubmitForm}
+                  className="px-3 py-2.5 bg-[#f5f5f7] border-t border-black/[0.08] flex items-center gap-2 shrink-0"
                 >
-                  <Send size={16} />
-                </button>
-              </form>
+                  {isPinInput && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#1d1d1f] text-white px-2 py-1 text-[10px] font-medium shrink-0">
+                      <Lock size={10} />
+                      <span>PIN</span>
+                    </span>
+                  )}
+                  <input
+                    ref={inputRef}
+                    type={isPinInput ? 'password' : 'text'}
+                    inputMode={isPinInput ? 'numeric' : 'text'}
+                    value={inputText}
+                    onChange={(e) => setInputText(e.target.value)}
+                    placeholder={
+                      isPinInput ? 'Enter 4–6 digit PIN...' : 'iMessage / Text Message'
+                    }
+                    className="flex-1 min-w-0 rounded-full bg-white border border-black/[0.12] px-3.5 py-2 text-[13px] text-[#1d1d1f] placeholder-[#86868b] focus:outline-none focus:border-[#007aff]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sending || !inputText.trim()}
+                    className="h-8 w-8 rounded-full bg-[#007aff] hover:bg-[#0066d6] disabled:opacity-40 text-white flex items-center justify-center transition-colors shrink-0"
+                    aria-label="Send SMS"
+                  >
+                    <Send size={14} />
+                  </button>
+                </form>
+
+                {/* iOS Home Indicator */}
+                <div className="bg-[#f5f5f7] pb-2 pt-0.5 flex justify-center shrink-0">
+                  <div className="w-28 h-1 rounded-full bg-black/25" />
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -315,7 +315,9 @@ export default function CustomerDashboard() {
       setTransfers(txPage?.content || [])
       setStatementEntries(stmtPage?.content || [])
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to load customer portal')
+      toast.error(err.response?.data?.message || 'Failed to load customer portal', {
+        id: 'customer-load-err',
+      })
     } finally {
       if (!silent) setLoading(false)
       setRefreshing(false)
@@ -529,35 +531,6 @@ export default function CustomerDashboard() {
           }`}
         >
           <div className="p-4 space-y-5 overflow-y-auto w-64">
-            {/* Apple-Style Light Wallet Summary Tile */}
-            <div className="p-4 rounded-2xl bg-white border border-black/[0.08] space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-[#6E6E73]">
-                  Wallet Balance
-                </p>
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#059669]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                  {upiProfile ? 'UPI Active' : 'UPI Unlinked'}
-                </span>
-              </div>
-
-              <p className="text-2xl font-bold text-[#1D1D1F] tabular-nums tracking-tight">
-                {wallet?.formattedBalance || '₹0.00'}
-              </p>
-
-              <button
-                type="button"
-                onClick={handleCopyUpi}
-                className="w-full flex items-center justify-between gap-2 pl-3.5 pr-1.5 py-1.5 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-xs font-mono text-[#1D1D1F] transition-colors"
-                title="Copy UPI / Payment ID"
-              >
-                <span className="truncate font-semibold">{primaryUpi}</span>
-                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center flex-shrink-0">
-                  <Copy size={11} strokeWidth={2.2} />
-                </span>
-              </button>
-            </div>
-
             {/* 5 Customer Navigation Items */}
             <nav aria-label="Customer Sidebar" className="space-y-1.5">
               {SIDEBAR_ITEMS.map((item) => {
@@ -632,19 +605,6 @@ export default function CustomerDashboard() {
               <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
                 {greetingPrefix}, {profile?.displayName || 'Customer'}.
               </h1>
-              <p className="text-sm text-[#6E6E73] flex flex-wrap items-center gap-2 pt-0.5">
-                <span>
-                  Account{' '}
-                  <span className="font-mono font-semibold text-[#1D1D1F]">
-                    {primaryAccount ? primaryAccount.accountNumber : profile?.paymentId}
-                  </span>
-                </span>
-                <span>•</span>
-                <span className="inline-flex items-center gap-1.5 text-[#059669] font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                  Verified &amp; Active
-                </span>
-              </p>
             </div>
           ) : activeNav !== 'upi' ? (
             <div className="flex flex-wrap items-center justify-between gap-4 pb-2">
@@ -741,64 +701,50 @@ export default function CustomerDashboard() {
                     </button>
                     <button
                       type="button"
-                      onClick={handleCopyUpi}
+                      onClick={() => setActiveNav('account_details')}
                       className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
                     >
                       <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
-                        <Copy size={12} strokeWidth={2.2} />
+                        <Landmark size={12} strokeWidth={2.2} />
                       </span>
-                      <span>Copy UPI ID</span>
+                      <span>Account Details</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Right Hero: Centered Available Balance & Quick Actions */}
+                {/* Right Hero: Quick Overview & Actions (Balance/Account/UPI kept in Account Details only) */}
                 <div className="bg-white rounded-[24px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex flex-col justify-between space-y-5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-[#6E6E73]">
-                      Available Balance
+                      OrbitPay Digital Banking
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#059669]">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                      {upiProfile ? 'UPI Active' : 'Wallet Ready'}
+                      {upiProfile ? 'UPI Ready' : 'Wallet Ready'}
                     </span>
                   </div>
 
-                  <div className="flex flex-col items-center text-center space-y-3 py-2">
-                    <p className="text-5xl sm:text-6xl font-bold tracking-[-0.03em] text-[#1D1D1F] tabular-nums">
-                      {wallet?.formattedBalance || '₹0.00'}
+                  <div className="flex flex-col items-center text-center space-y-2 py-4">
+                    <p className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#1D1D1F]">
+                      {primaryAccount?.bankName || 'OrbitPay Workspace'}
                     </p>
-
-                    <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-                      <span className="text-[#6E6E73]">UPI Handle</span>
-                      <button
-                        type="button"
-                        onClick={handleCopyUpi}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F5F7] text-[#0071E3] font-mono font-medium hover:bg-[#E8E8ED] transition-colors"
-                      >
-                        <span>{primaryUpi}</span>
-                        <Copy size={11} />
-                      </button>
-                    </div>
+                    <p className="text-sm text-[#6E6E73] max-w-sm">
+                      View your balance, account number, and UPI ID inside Account Details.
+                    </p>
                   </div>
 
                   <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4 pt-4 border-t border-black/[0.06] text-xs text-center">
-                      <div>
-                        <p className="text-[#6E6E73]">Primary Institution</p>
-                        <p className="font-semibold text-[#1D1D1F] mt-0.5 truncate">
-                          {primaryAccount?.bankName || 'OrbitPay Wallet'}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[#6E6E73]">Payment ID</p>
-                        <p className="font-mono font-semibold text-[#1D1D1F] mt-0.5 truncate">
-                          {profile?.paymentId || '—'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-4 border-t border-black/[0.06]">
+                      <button
+                        type="button"
+                        onClick={() => setActiveNav('account_details')}
+                        className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-4 pr-2 py-1.5 inline-flex items-center gap-2 transition-colors"
+                      >
+                        <span>View Account Details</span>
+                        <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                          <ChevronRight size={13} strokeWidth={2.4} />
+                        </span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => setActiveNav('upi')}
@@ -826,21 +772,7 @@ export default function CustomerDashboard() {
               </div>
 
               {/* Summary KPIs */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <div className="bg-white rounded-[20px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-semibold text-[#6E6E73]">Available Balance</p>
-                    <p className="text-2xl sm:text-3xl font-bold text-[#1D1D1F] mt-2 tabular-nums">
-                      {wallet?.formattedBalance || '₹0.00'}
-                    </p>
-                  </div>
-                  <div className="w-10 h-10 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
-                    <span className="w-7 h-7 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
-                      <Wallet size={14} strokeWidth={2.1} />
-                    </span>
-                  </div>
-                </div>
-
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div className="bg-white rounded-[20px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-[#6E6E73]">Verified Bank Accounts</p>
@@ -872,8 +804,8 @@ export default function CustomerDashboard() {
                 <div className="bg-white rounded-[20px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-[#6E6E73]">UPI Status</p>
-                    <p className="text-sm sm:text-base font-bold text-[#0071E3] mt-2 break-all leading-snug">
-                      {upiProfile ? upiProfile.upiId : 'Not Created'}
+                    <p className="text-sm sm:text-base font-bold text-[#0071E3] mt-2 leading-snug">
+                      {upiProfile ? 'Activated' : 'Not Created'}
                     </p>
                     {!upiProfile && (
                       <button
@@ -1022,7 +954,6 @@ export default function CustomerDashboard() {
                       <thead className="bg-[#F5F5F7]/70 border-b border-black/[0.06] text-xs text-[#6E6E73]">
                         <tr>
                           <th className="py-3.5 px-6 font-semibold">Institution</th>
-                          <th className="py-3.5 px-6 font-semibold">Account Number</th>
                           <th className="py-3.5 px-6 font-semibold">Status</th>
                           <th className="py-3.5 px-6 font-semibold">Action / Notes</th>
                         </tr>
@@ -1032,9 +963,6 @@ export default function CustomerDashboard() {
                           <tr key={req.id} className="hover:bg-[#F5F5F7]/50 transition-colors">
                             <td className="py-4 px-6 font-semibold text-[#1D1D1F]">
                               {req.bankName}
-                            </td>
-                            <td className="py-4 px-6 font-mono font-semibold text-[#1D1D1F]">
-                              {req.accountNumber || 'Awaiting Approval'}
                             </td>
                             <td className="py-4 px-6">
                               <StatusTag status={req.status} />
@@ -1107,7 +1035,7 @@ export default function CustomerDashboard() {
                                 <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
                                   <CheckCircle2 size={12} strokeWidth={2.2} />
                                 </span>
-                                <span>Active ({existing.accountNumber})</span>
+                                <span>Active</span>
                               </span>
                             ) : existing?.status === 'PENDING' ? (
                               <span className="inline-flex items-center gap-2 rounded-full bg-[#ECECEE] text-[#1D1D1F] pl-2 pr-4 py-1.5 text-xs font-semibold">
@@ -1175,11 +1103,8 @@ export default function CustomerDashboard() {
                   ))}
                 </div>
 
-                <span className="text-xs font-medium text-[#6E6E73] tabular-nums">
-                  Current Ledger Balance:{' '}
-                  <strong className="text-[#1D1D1F] font-bold">
-                    {wallet?.formattedBalance || '₹0.00'}
-                  </strong>
+                <span className="text-xs font-medium text-[#6E6E73]">
+                  Double-Entry Ledger Passbook
                 </span>
               </div>
 

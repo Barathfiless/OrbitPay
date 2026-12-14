@@ -10,6 +10,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.UnexpectedRollbackException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
@@ -111,17 +112,20 @@ public class IdempotencyService {
     }
 
     private Long reserveKey(Long userId, String idempotencyKey, String endpoint, String requestHash) {
-        return requiresNewTx.execute(status -> {
-            try {
+        if (repository.findByUserIdAndIdempotencyKey(userId, idempotencyKey).isPresent()) {
+            return null;
+        }
+        try {
+            return requiresNewTx.execute(status -> {
                 Instant expiresAt = Instant.now().plus(24, ChronoUnit.HOURS);
                 IdempotencyRecord record = new IdempotencyRecord(userId, idempotencyKey, endpoint, requestHash, expiresAt);
                 IdempotencyRecord saved = repository.saveAndFlush(record);
                 return saved.getId();
-            } catch (DataIntegrityViolationException ex) {
-                // Key already claimed by another concurrent or prior request
-                return null;
-            }
-        });
+            });
+        } catch (DataIntegrityViolationException | UnexpectedRollbackException ex) {
+            // Key already claimed by another concurrent or prior request
+            return null;
+        }
     }
 
     private void clearReservation(Long recordId) {

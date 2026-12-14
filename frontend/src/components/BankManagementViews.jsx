@@ -1538,7 +1538,7 @@ export function BankPassbookLedgerView({ bank }) {
             <input
               type="tel"
               className="input-field font-mono text-sm"
-              placeholder="e.g. 9876543210"
+              placeholder="Enter registered mobile number"
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
             />

@@ -14,7 +14,6 @@ const ROLES = [
     shortLabel: 'Customer',
     headline: 'Banking, simplified.',
     description: 'Open a verified account and move money with nothing in the way.',
-    demoEmail: 'demo@genpay.com',
     canRegister: true,
   },
   {
@@ -23,7 +22,6 @@ const ROLES = [
     shortLabel: 'Bank',
     headline: 'Your institution. One place.',
     description: 'Submit your bank, set the customer form, and approve accounts.',
-    demoEmail: 'bank@genpay.local',
     canRegister: true,
   },
   {
@@ -32,7 +30,6 @@ const ROLES = [
     shortLabel: 'Admin',
     headline: 'Every bank, clearly reviewed.',
     description: 'Check organization details and location proof, then approve or decline.',
-    demoEmail: 'admin@genpay.local',
     canRegister: false,
   },
 ]
@@ -73,13 +70,6 @@ export default function LoginPage() {
     setDisplayName('')
     setEmail('')
     setPassword('')
-  }
-
-  const handleFillDemo = () => {
-    setAuthMode('login')
-    setEmail(activeRole.demoEmail)
-    setPassword('Admin@12345')
-    toast.success(`Loaded ${activeRole.label} demo credentials`)
   }
 
   const handleSubmit = async (e) => {
@@ -240,9 +230,7 @@ export default function LoginPage() {
                     <input
                       type="text"
                       className="input-field"
-                      placeholder={
-                        selectedRole === 'BANK_MANAGEMENT' ? 'Priya Nair' : 'Arjun Mehta'
-                      }
+                      placeholder="Full name"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                     />
@@ -254,7 +242,7 @@ export default function LoginPage() {
                   <input
                     type="email"
                     className="input-field"
-                    placeholder={activeRole.demoEmail}
+                    placeholder="you@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="email"
@@ -293,15 +281,8 @@ export default function LoginPage() {
                 </button>
               </form>
 
-              <div className="mt-6 flex items-center justify-between gap-3 text-[14px]">
-                <button
-                  type="button"
-                  onClick={handleFillDemo}
-                  className="text-[#0066cc] hover:underline text-left"
-                >
-                  Use demo account
-                </button>
-                {activeRole.canRegister && (
+              {activeRole.canRegister && (
+                <div className="mt-6 flex items-center justify-end text-[14px]">
                   <button
                     type="button"
                     onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
@@ -309,11 +290,8 @@ export default function LoginPage() {
                   >
                     {authMode === 'login' ? 'Create account' : 'Sign in'}
                   </button>
-                )}
-              </div>
-              <p className="mt-3 text-[12px] leading-[1.4] text-[#86868b]">
-                Demo {activeRole.demoEmail}
-              </p>
+                </div>
+              )}
             </div>
           </div>
 
