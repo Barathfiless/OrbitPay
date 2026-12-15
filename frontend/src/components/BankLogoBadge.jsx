@@ -28,9 +28,21 @@ function getShortCode(name = '') {
   return (words[0][0] + words[1][0]).toUpperCase()
 }
 
-export default function BankLogoBadge({ bankName = '', size = 24, className = '' }) {
+export default function BankLogoBadge({ bankName = '', bankLogo = '', size = 24, className = '' }) {
   const upper = String(bankName || '').toUpperCase()
   const style = { width: size, height: size, minWidth: size, minHeight: size }
+
+  if (bankLogo) {
+    return (
+      <img
+        src={bankLogo}
+        alt={bankName || 'Bank Logo'}
+        title={bankName || 'Partner Bank'}
+        style={style}
+        className={`rounded-full object-cover shadow-sm border border-black/[0.08] flex-shrink-0 ${className}`}
+      />
+    )
+  }
 
   // State Bank of India (SBI) — classic blue keyhole circle
   if (upper.includes('STATE BANK') || /\bSBI\b/.test(upper)) {

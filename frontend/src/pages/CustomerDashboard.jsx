@@ -28,8 +28,10 @@ import {
   EyeOff,
   Wifi,
   X,
+  LogOut,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { useAuth } from '../store/authStore.jsx'
 import PortalHeader from '../components/PortalHeader.jsx'
 import BankingLoader from '../components/BankingLoader.jsx'
 import PhotoUploadField from '../components/PhotoUploadField.jsx'
@@ -382,6 +384,26 @@ function renderBankFormFields(bank, formValues, setFormValues) {
     const isAutoGeoField = ['state', 'district', 'city', 'taluk'].includes(
       String(field.name || '').toLowerCase()
     )
+    const isPan = field.name === 'pan_number'
+    const isAadhaar = field.name === 'aadhaar_number'
+    const isMobile = field.name === 'mobile_number' || field.type === 'tel'
+
+    // Per-field inline hint shown below the input
+    let fieldHint = null
+    const currentVal = formValues[field.name] || ''
+    if (isPan && currentVal && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(currentVal)) {
+      fieldHint = 'Must be 10 characters: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)'
+    }
+    if (isAadhaar) {
+      const digits = currentVal.replace(/-/g, '')
+      if (currentVal && digits.length !== 12) {
+        fieldHint = 'Must be 12 digits in format XXXX-XXXX-XXXX'
+      }
+    }
+    if (isMobile && currentVal && !/^[6-9][0-9]{9}$/.test(currentVal)) {
+      fieldHint = 'Must be 10 digits starting with 6, 7, 8, or 9'
+    }
+
     return (
       <div key={field.name}>
         <label className="text-xs font-medium text-[#6E6E73] block mb-1.5">
@@ -389,20 +411,43 @@ function renderBankFormFields(bank, formValues, setFormValues) {
           {field.required ? ' *' : ''}
         </label>
         <input
-          type={field.type === 'date' ? 'date' : field.type === 'tel' ? 'tel' : 'text'}
+          type={field.type === 'date' ? 'date' : 'text'}
           readOnly={isAutoGeoField}
           disabled={isAutoGeoField}
-          className={`w-full rounded-xl border border-transparent px-4 py-2.5 text-sm transition-colors ${
+          maxLength={isPan ? 10 : isAadhaar ? 14 : isMobile ? 10 : undefined}
+          className={`w-full rounded-xl border px-4 py-2.5 text-sm transition-colors ${
             isAutoGeoField
-              ? 'bg-[#F5F5F7]/75 text-[#6E6E73] cursor-not-allowed'
-              : 'bg-[#F5F5F7] text-[#1D1D1F] focus:bg-white focus:border-[#0071E3] focus:outline-none'
+              ? 'bg-[#F5F5F7]/75 text-[#6E6E73] cursor-not-allowed border-transparent'
+              : fieldHint
+              ? 'bg-[#FFF5F5] border-red-300 text-[#1D1D1F] focus:outline-none focus:border-red-400'
+              : 'bg-[#F5F5F7] text-[#1D1D1F] focus:bg-white focus:border-[#0071E3] focus:outline-none border-transparent'
           }`}
           placeholder={isAutoGeoField ? field.label : field.placeholder || ''}
           value={formValues[field.name] || ''}
           onChange={async (e) => {
             if (isAutoGeoField) return
-            const val = e.target.value
+            let val = e.target.value
+
+            if (isPan) {
+              // Allow only alphanumeric, uppercase, max 10 chars
+              val = val.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10)
+            } else if (isAadhaar) {
+              // Strip non-digits, then format as XXXX-XXXX-XXXX
+              const digits = val.replace(/[^0-9]/g, '').slice(0, 12)
+              if (digits.length <= 4) {
+                val = digits
+              } else if (digits.length <= 8) {
+                val = `${digits.slice(0, 4)}-${digits.slice(4)}`
+              } else {
+                val = `${digits.slice(0, 4)}-${digits.slice(4, 8)}-${digits.slice(8)}`
+              }
+            } else if (isMobile) {
+              // Allow only digits, max 10
+              val = val.replace(/[^0-9]/g, '').slice(0, 10)
+            }
+
             setFormValues((prev) => ({ ...prev, [field.name]: val }))
+
             if (field.name.toLowerCase().includes('pincode')) {
               const pin = val.replace(/[^0-9]/g, '')
               if (pin.length === 6) {
@@ -420,12 +465,16 @@ function renderBankFormFields(bank, formValues, setFormValues) {
             }
           }}
         />
+        {fieldHint && (
+          <p className="text-[11px] text-red-500 mt-1 ml-1">{fieldHint}</p>
+        )}
       </div>
     )
   })
 }
 
 export default function CustomerDashboard() {
+  const { logout } = useAuth()
   const [activeNav, setActiveNav] = useState('home')
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -540,6 +589,28 @@ export default function CustomerDashboard() {
       if (field.required && !String(formValues[field.name] || '').trim()) {
         toast.error(`Please provide ${field.label}`)
         return
+      }
+      // PAN: 10-char alphanumeric (5 letters, 4 digits, 1 letter)
+      if (field.name === 'pan_number' && formValues.pan_number) {
+        if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(formValues.pan_number)) {
+          toast.error('PAN Card must be 10 characters: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)')
+          return
+        }
+      }
+      // Aadhaar: 12 digits in XXXX-XXXX-XXXX format
+      if (field.name === 'aadhaar_number' && formValues.aadhaar_number) {
+        const digits = formValues.aadhaar_number.replace(/-/g, '')
+        if (!/^\d{12}$/.test(digits)) {
+          toast.error('Aadhaar must be 12 digits in format XXXX-XXXX-XXXX')
+          return
+        }
+      }
+      // Mobile: 10 digits starting with 6, 7, 8, or 9
+      if (field.name === 'mobile_number' && formValues.mobile_number) {
+        if (!/^[6-9][0-9]{9}$/.test(formValues.mobile_number)) {
+          toast.error('Mobile number must be 10 digits and start with 6, 7, 8, or 9')
+          return
+        }
       }
     }
     setSubmittingApp(true)
@@ -693,17 +764,11 @@ export default function CustomerDashboard() {
       <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] flex flex-col">
         <PortalHeader onRefresh={() => loadData(true)} refreshing={refreshing} />
 
-        <main className="max-w-3xl w-full mx-auto px-4 sm:px-8 py-10 space-y-6">
-          <div className="space-y-1">
-            <p className="text-xs font-semibold text-[#6E6E73]">
-              OrbitPay Customer Onboarding
-            </p>
+        <main className="max-w-xl w-full mx-auto px-4 sm:px-8 py-10 space-y-6">
+          <div className="space-y-1 text-center">
             <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
               Open Your First Bank Account.
             </h1>
-            <p className="text-sm text-[#6E6E73]">
-              Select an Admin-approved bank and complete its account creation form to continue to your Customer Portal.
-            </p>
           </div>
 
           {/* Available Partner Banks Selector */}
@@ -741,12 +806,9 @@ export default function CustomerDashboard() {
                       }`}
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
-                        <BankLogoBadge bankName={bank.bankName} size={40} />
+                        <BankLogoBadge bankName={bank.bankName} bankLogo={bank.bankLogo} size={40} />
                         <div className="space-y-0.5 min-w-0">
                           <h3 className="text-base font-bold text-[#1D1D1F]">{bank.bankName}</h3>
-                          <p className="text-xs text-[#6E6E73] truncate">
-                            {bank.organizationEmail}
-                          </p>
                         </div>
                       </div>
                       <span
@@ -790,7 +852,7 @@ export default function CustomerDashboard() {
           {selectedBank && (
             <div className="bg-white rounded-[28px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.05] overflow-hidden">
               <div className="px-6 py-5 border-b border-black/[0.06] flex items-center gap-3">
-                <BankLogoBadge bankName={selectedBank.bankName} size={36} />
+                <BankLogoBadge bankName={selectedBank.bankName} bankLogo={selectedBank.bankLogo} size={36} />
                 <div>
                   <h2 className="text-lg font-bold tracking-tight text-[#1D1D1F]">
                     Account Creation Form — {selectedBank.bankName}
@@ -901,17 +963,27 @@ export default function CustomerDashboard() {
             </nav>
           </div>
 
-          <div className="p-4 border-t border-black/[0.06] text-xs text-[#6E6E73] flex items-center justify-between w-64">
-            <span>OrbitPay Customer</span>
+          <div className="p-4 border-t border-black/[0.06] text-xs text-[#6E6E73] space-y-2.5 w-64">
+            <div className="flex items-center justify-between">
+              <span>OrbitPay Customer</span>
+              <button
+                type="button"
+                onClick={() => loadData(true)}
+                className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] pl-1.5 pr-3 py-1 inline-flex items-center gap-1.5 text-[#1D1D1F] font-semibold transition-colors"
+              >
+                <span className="w-5 h-5 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
+                  <RefreshCw size={10} strokeWidth={2.2} className={refreshing ? 'animate-spin' : ''} />
+                </span>
+                <span>Refresh</span>
+              </button>
+            </div>
             <button
               type="button"
-              onClick={() => loadData(true)}
-              className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] pl-1.5 pr-3 py-1 inline-flex items-center gap-1.5 text-[#1D1D1F] font-semibold transition-colors"
+              onClick={logout}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-[#DC2626] hover:bg-[#FEF2F2] transition-colors"
             >
-              <span className="w-5 h-5 rounded-full border-[1.5px] border-[#1D1D1F]/75 text-[#1D1D1F] flex items-center justify-center">
-                <RefreshCw size={10} strokeWidth={2.2} className={refreshing ? 'animate-spin' : ''} />
-              </span>
-              <span>Refresh</span>
+              <LogOut size={15} strokeWidth={1.85} />
+              <span>Sign Out</span>
             </button>
           </div>
         </aside>
@@ -1132,7 +1204,7 @@ export default function CustomerDashboard() {
                           }`}
                         >
                           <div className="flex items-center gap-3.5 min-w-0">
-                            <BankLogoBadge bankName={bank.bankName} size={40} />
+                            <BankLogoBadge bankName={bank.bankName} bankLogo={bank.bankLogo} size={40} />
                             <div className="space-y-0.5 min-w-0">
                               <h3 className="text-base sm:text-lg font-bold text-[#1D1D1F]">
                                 {bank.bankName}

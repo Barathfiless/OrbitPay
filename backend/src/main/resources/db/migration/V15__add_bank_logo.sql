@@ -1,0 +1,1 @@
+ALTER TABLE banks ADD COLUMN IF NOT EXISTS bank_logo TEXT;

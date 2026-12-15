@@ -101,22 +101,7 @@ export default function PortalHeader({
             <span>{latencyMs !== null ? `${latencyMs} ms` : '—'}</span>
           </div>
 
-          <div className="hidden sm:block text-right leading-tight">
-            <p className="text-[12px] text-[#1d1d1f] truncate max-w-[160px]">{user?.displayName}</p>
-            <p className="text-[11px] text-[#86868b] truncate max-w-[180px]">{user?.email}</p>
-          </div>
-
           <NotificationBell appleLight />
-
-          {!isAdmin && (
-            <button
-              onClick={logout}
-              className="text-[12px] text-[#0066cc] hover:underline inline-flex items-center gap-1"
-            >
-              <LogOut size={13} strokeWidth={1.75} />
-              <span>Sign Out</span>
-            </button>
-          )}
         </div>
       </div>
     </header>

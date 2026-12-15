@@ -257,7 +257,7 @@ export function AdminApprovalsView({
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="flex flex-wrap items-center gap-2">
-                          <BankLogoBadge bankName={b.bankName} size={22} />
+                          <BankLogoBadge bankName={b.bankName} bankLogo={b.bankLogo} size={22} />
                           <span className="font-bold text-[#111827] uppercase">{b.bankName}</span>
                           <StatusTag status={b.status} />
                         </div>
@@ -567,7 +567,7 @@ export function AdminRegisteredBanksView({
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="flex justify-center">
-                          <BankLogoBadge bankName={bank.bankName} size={34} />
+                          <BankLogoBadge bankName={bank.bankName} bankLogo={bank.bankLogo} size={34} />
                         </div>
                       </td>
                       <td className="py-3.5 px-4 font-bold text-[#111827] uppercase">{bank.bankName}</td>

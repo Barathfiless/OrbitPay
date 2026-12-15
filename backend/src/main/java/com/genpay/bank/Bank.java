@@ -26,6 +26,9 @@ public class Bank {
     @Column(name = "location_image_proof", nullable = false, columnDefinition = "TEXT")
     private String locationImageProof;
 
+    @Column(name = "bank_logo", columnDefinition = "TEXT")
+    private String bankLogo;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private BankStatus status = BankStatus.PENDING_APPROVAL;
@@ -81,6 +84,8 @@ public class Bank {
     public void setAddress(String address) { this.address = address; }
     public String getLocationImageProof() { return locationImageProof; }
     public void setLocationImageProof(String locationImageProof) { this.locationImageProof = locationImageProof; }
+    public String getBankLogo() { return bankLogo; }
+    public void setBankLogo(String bankLogo) { this.bankLogo = bankLogo; }
     public BankStatus getStatus() { return status; }
     public void setStatus(BankStatus status) { this.status = status; }
     public String getRejectionReason() { return rejectionReason; }

@@ -13,9 +13,12 @@ import {
   CheckCircle2,
   Clock,
   Save,
-  Send,
+  Landmark,
+  Pencil,
+  X,
   Lock,
   MapPin,
+  LogOut,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '../store/authStore.jsx'
@@ -106,7 +109,7 @@ function StatusTag({ status }) {
 }
 
 export default function BankManagementDashboard() {
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [bank, setBank] = useState(null)
@@ -121,6 +124,7 @@ export default function BankManagementDashboard() {
   const [locationImageProof, setLocationImageProof] = useState('')
   const [submittingBank, setSubmittingBank] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
+  const [editingSettings, setEditingSettings] = useState(false)
 
   // Creation Form state
   const [fields, setFields] = useState([])
@@ -175,11 +179,18 @@ export default function BankManagementDashboard() {
         if (user?.displayName) setBankName(user.displayName)
         if (user?.email) setOrganizationEmail(user.email)
       } else {
-        setBank(data)
+        const logoCacheKey = `orbitpay_bank_logo_${data.id || user?.email || 'default'}`
+        const cachedLogo = localStorage.getItem(logoCacheKey) || ''
+        const resolvedLogo = data.bankLogo || cachedLogo
+        if (data.bankLogo) {
+          localStorage.setItem(logoCacheKey, data.bankLogo)
+        }
+        setBank({ ...data, bankLogo: resolvedLogo })
         setBankName(data.bankName || '')
         setOrganizationEmail(data.organizationEmail || '')
         setAddress(data.address || '')
         setLocationImageProof(data.locationImageProof || '')
+        setBankLogo(resolvedLogo)
         setFields(data.formSchema?.length ? data.formSchema : DEFAULT_KYC_TEMPLATE)
         if (data.status === 'APPROVED') {
           const [reqs, cards] = await Promise.all([
@@ -281,7 +292,13 @@ export default function BankManagementDashboard() {
         locationImageProof,
         bankLogo: bankLogo || undefined,
       })
-      setBank(saved)
+      const savedLogo = saved.bankLogo || bankLogo || ''
+      const logoCacheKey = `orbitpay_bank_logo_${saved.id || user?.email || 'default'}`
+      if (savedLogo) {
+        localStorage.setItem(logoCacheKey, savedLogo)
+      }
+      setBank({ ...saved, bankLogo: savedLogo })
+      setBankLogo(savedLogo)
       setAddress(combinedAddress)
       notifyPortalNotificationsUpdated()
       toast.success('Institution submitted to Super Admin for validation')
@@ -309,8 +326,18 @@ export default function BankManagementDashboard() {
         organizationEmail: organizationEmail.trim(),
         address: address.trim(),
         locationImageProof,
+        bankLogo: bankLogo || '',
       })
-      setBank(updated)
+      const savedLogo = updated.bankLogo || bankLogo || ''
+      const logoCacheKey = `orbitpay_bank_logo_${updated.id || bank?.id || user?.email || 'default'}`
+      if (savedLogo) {
+        localStorage.setItem(logoCacheKey, savedLogo)
+      } else {
+        localStorage.removeItem(logoCacheKey)
+      }
+      setBank({ ...updated, bankLogo: savedLogo })
+      setBankLogo(savedLogo)
+      setEditingSettings(false)
       notifyPortalNotificationsUpdated()
       toast.success('Bank details and location image updated!')
     } catch (err) {
@@ -687,13 +714,13 @@ export default function BankManagementDashboard() {
                 />
               </div>
 
-              <div className="pt-1">
+              <div className="pt-2 flex justify-center">
                 <button
                   type="submit"
                   disabled={submittingBank}
-                  className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-sm font-medium py-2.5 px-7 inline-flex items-center gap-2 transition-colors"
+                  className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-sm font-medium py-2.5 px-7 inline-flex items-center gap-2 transition-colors shadow-sm"
                 >
-                  {submittingBank ? <Spinner size={15} color="white" /> : <Send size={14} />}
+                  {submittingBank ? <Spinner size={15} color="white" /> : <Landmark size={15} />}
                   <span>{bank?.status === 'REJECTED' ? 'Resubmit Bank Details' : 'Submit Bank Details'}</span>
                 </button>
               </div>
@@ -752,6 +779,17 @@ export default function BankManagementDashboard() {
                 })}
               </nav>
             </div>
+
+            <div className="p-3 border-t border-black/[0.06]">
+              <button
+                type="button"
+                onClick={logout}
+                className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium text-[#DC2626] hover:bg-[#FEF2F2] transition-colors"
+              >
+                <LogOut size={16} strokeWidth={1.85} className="flex-shrink-0" />
+                <span>Sign Out</span>
+              </button>
+            </div>
           </aside>
 
           {/* Main Content Area (No Page Headings) */}
@@ -796,7 +834,18 @@ export default function BankManagementDashboard() {
                 <div className="panel p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   <div className="lg:col-span-7 space-y-4">
                     <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-lg font-semibold text-[#111827]">Institution Details</h2>
+                      <div className="flex items-center gap-3 min-w-0">
+                        {bank.bankLogo && (
+                          <img
+                            src={bank.bankLogo}
+                            alt={`${bank.bankName} Logo`}
+                            className="w-11 h-11 rounded-full object-cover shadow-sm border border-black/[0.08] flex-shrink-0"
+                          />
+                        )}
+                        <h2 className="text-lg font-semibold text-[#111827] truncate">
+                          Institution Details
+                        </h2>
+                      </div>
                       <StatusTag status={bank.status} />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
@@ -828,19 +877,35 @@ export default function BankManagementDashboard() {
                       )}
                     </div>
                   </div>
-                  <div className="lg:col-span-5">
-                    <p className="section-label mb-2">Location Image Proof</p>
-                    {bank.locationImageProof ? (
-                      <img
-                        src={bank.locationImageProof}
-                        alt={bank.bankName}
-                        className="w-full h-44 object-cover rounded-xl border border-[#E5E7EB]"
-                      />
-                    ) : (
-                      <div className="h-44 rounded-xl border border-dashed border-[#D1D5DB] flex items-center justify-center text-sm text-[#9CA3AF]">
-                        No location image uploaded
-                      </div>
-                    )}
+                  <div className="lg:col-span-5 space-y-4">
+                    <div>
+                      <p className="section-label mb-2">Location Image Proof</p>
+                      {bank.locationImageProof ? (
+                        <img
+                          src={bank.locationImageProof}
+                          alt={bank.bankName}
+                          className="w-full h-44 object-cover rounded-xl border border-[#E5E7EB]"
+                        />
+                      ) : (
+                        <div className="h-44 rounded-xl border border-dashed border-[#D1D5DB] flex items-center justify-center text-sm text-[#9CA3AF]">
+                          No location image uploaded
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-col items-center">
+                      <p className="section-label mb-3 self-start">Bank Logo</p>
+                      {bank.bankLogo ? (
+                        <img
+                          src={bank.bankLogo}
+                          alt={`${bank.bankName} Logo`}
+                          className="w-28 h-28 rounded-full object-cover shadow-sm border border-black/[0.08]"
+                        />
+                      ) : (
+                        <div className="w-28 h-28 rounded-full border border-dashed border-[#D1D5DB] flex items-center justify-center text-xs text-[#9CA3AF]">
+                          No Logo
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -939,42 +1004,84 @@ export default function BankManagementDashboard() {
 
             {/* 9. SETTINGS (APPLE GROUPED LIST) */}
             {activeNav === 'settings' && (
-              <div className="space-y-7 max-w-4xl">
-                {/* Group 1: Institution Summary */}
+              <div className="space-y-7 max-w-5xl">
+                {/* Group 1: Large Bank Logo (Left) + Institution Summary List (Right) */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between px-1">
                     <p className="text-xs font-semibold text-[#6E6E73]">
                       Institution Summary
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => setActiveNav('home')}
-                      className="text-xs font-semibold text-[#0071E3] hover:underline"
-                    >
-                      View Home
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (editingSettings && bank) {
+                            setBankName(bank.bankName || '')
+                            setOrganizationEmail(bank.organizationEmail || '')
+                            setAddress(bank.address || '')
+                            setLocationImageProof(bank.locationImageProof || '')
+                            setBankLogo(bank.bankLogo || '')
+                          }
+                          setEditingSettings((v) => !v)
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#0071E3] hover:underline"
+                      >
+                        {editingSettings ? <X size={13} /> : <Pencil size={12} />}
+                        <span>{editingSettings ? 'Cancel' : 'Edit'}</span>
+                      </button>
+                      <span className="text-black/15">|</span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveNav('home')}
+                        className="text-xs font-semibold text-[#0071E3] hover:underline"
+                      >
+                        View Home
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden">
-                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                      <span className="text-[#6E6E73]">Organization Name</span>
-                      <span className="font-semibold text-[#1D1D1F]">{bank?.bankName || bankName || '—'}</span>
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                    {/* Left: Large Rounded Bank Logo (no square box container) */}
+                    <div className="lg:col-span-4 flex flex-col items-center justify-center gap-3 py-2">
+                      {bank?.bankLogo || bankLogo ? (
+                        <img
+                          src={bank?.bankLogo || bankLogo}
+                          alt={`${bank?.bankName || bankName} Logo`}
+                          className="w-44 h-44 rounded-full object-cover shadow-[0_8px_28px_rgba(0,0,0,0.12)] border border-black/[0.08]"
+                        />
+                      ) : (
+                        <div className="w-44 h-44 rounded-full border border-dashed border-black/15 flex flex-col items-center justify-center text-xs text-[#86868B] gap-1.5">
+                          <Landmark size={28} className="text-[#86868B]" />
+                          <span>No Bank Logo</span>
+                        </div>
+                      )}
+                      <p className="text-xs font-semibold text-[#6E6E73] text-center">
+                        Bank Logo
+                      </p>
                     </div>
-                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                      <span className="text-[#6E6E73]">Organization Email</span>
-                      <span className="font-medium text-[#0071E3]">{bank?.organizationEmail || organizationEmail || '—'}</span>
-                    </div>
-                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                      <span className="text-[#6E6E73]">Validation Status</span>
-                      <StatusTag status={bank?.status || 'PENDING_APPROVAL'} />
-                    </div>
-                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                      <span className="text-[#6E6E73]">Created Customer Accounts</span>
-                      <span className="font-semibold text-[#1D1D1F] tabular-nums">{analytics.approved}</span>
-                    </div>
-                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                      <span className="text-[#6E6E73]">Published Virtual Cards</span>
-                      <span className="font-semibold text-[#1D1D1F] tabular-nums">{virtualCards.length}</span>
+
+                    {/* Right: Institution Summary List */}
+                    <div className="lg:col-span-8 bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden flex flex-col justify-center">
+                      <div className="px-6 py-4 flex items-center justify-between gap-4 text-sm">
+                        <span className="text-[#6E6E73]">Organization Name</span>
+                        <span className="font-semibold text-[#1D1D1F]">{bank?.bankName || bankName || '—'}</span>
+                      </div>
+                      <div className="px-6 py-4 flex items-center justify-between gap-4 text-sm">
+                        <span className="text-[#6E6E73]">Organization Email</span>
+                        <span className="font-medium text-[#0071E3]">{bank?.organizationEmail || organizationEmail || '—'}</span>
+                      </div>
+                      <div className="px-6 py-4 flex items-center justify-between gap-4 text-sm">
+                        <span className="text-[#6E6E73]">Validation Status</span>
+                        <StatusTag status={bank?.status || 'PENDING_APPROVAL'} />
+                      </div>
+                      <div className="px-6 py-4 flex items-center justify-between gap-4 text-sm">
+                        <span className="text-[#6E6E73]">Created Customer Accounts</span>
+                        <span className="font-semibold text-[#1D1D1F] tabular-nums">{analytics.approved}</span>
+                      </div>
+                      <div className="px-6 py-4 flex items-center justify-between gap-4 text-sm">
+                        <span className="text-[#6E6E73]">Published Virtual Cards</span>
+                        <span className="font-semibold text-[#1D1D1F] tabular-nums">{virtualCards.length}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1001,7 +1108,8 @@ export default function BankManagementDashboard() {
                       <input
                         type="text"
                         required
-                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-full sm:w-72"
+                        disabled={!editingSettings}
+                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none disabled:opacity-75 disabled:cursor-not-allowed px-4 py-2 text-xs font-medium text-[#1D1D1F] w-full sm:w-72"
                         value={bankName}
                         onChange={(e) => setBankName(e.target.value)}
                       />
@@ -1017,7 +1125,8 @@ export default function BankManagementDashboard() {
                       <input
                         type="email"
                         required
-                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-full sm:w-72"
+                        disabled={!editingSettings}
+                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none disabled:opacity-75 disabled:cursor-not-allowed px-4 py-2 text-xs font-medium text-[#1D1D1F] w-full sm:w-72"
                         value={organizationEmail}
                         onChange={(e) => setOrganizationEmail(e.target.value)}
                       />
@@ -1033,31 +1142,90 @@ export default function BankManagementDashboard() {
                       <textarea
                         required
                         rows={2}
-                        className="w-full rounded-2xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2.5 text-xs font-medium text-[#1D1D1F]"
+                        disabled={!editingSettings}
+                        className="w-full rounded-2xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none disabled:opacity-75 disabled:cursor-not-allowed px-4 py-2.5 text-xs font-medium text-[#1D1D1F]"
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
                       />
                     </div>
 
-                    <div className="px-6 py-4">
-                      <PhotoUploadField
-                        label="Location Image Proof"
-                        required
-                        value={locationImageProof}
-                        onChange={setLocationImageProof}
-                      />
+                    <div className="px-6 py-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {editingSettings ? (
+                        <>
+                          <PhotoUploadField
+                            label="Location Image Proof"
+                            required
+                            value={locationImageProof}
+                            onChange={setLocationImageProof}
+                          />
+                          <PhotoUploadField
+                            label="Bank Logo"
+                            value={bankLogo}
+                            onChange={setBankLogo}
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <div>
+                            <p className="text-xs font-semibold text-[#6E6E73] mb-2">Location Image Proof</p>
+                            {locationImageProof ? (
+                              <img
+                                src={locationImageProof}
+                                alt="Location proof"
+                                className="w-full h-36 object-cover rounded-2xl border border-black/[0.06]"
+                              />
+                            ) : (
+                              <div className="h-36 rounded-2xl border border-dashed border-black/15 flex items-center justify-center text-xs text-[#86868B]">
+                                No location image uploaded
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex flex-col items-center">
+                            <p className="text-xs font-semibold text-[#6E6E73] mb-2 self-start">Bank Logo</p>
+                            {bankLogo ? (
+                              <img
+                                src={bankLogo}
+                                alt="Bank Logo"
+                                className="w-36 h-36 rounded-full object-cover shadow-sm border border-black/[0.08]"
+                              />
+                            ) : (
+                              <div className="w-36 h-36 rounded-full border border-dashed border-black/15 flex items-center justify-center text-xs text-[#86868B]">
+                                No bank logo uploaded
+                              </div>
+                            )}
+                          </div>
+                        </>
+                      )}
                     </div>
 
-                    <div className="px-6 py-4 bg-[#F5F5F7]/50 flex items-center justify-end">
-                      <button
-                        type="submit"
-                        disabled={savingSettings}
-                        className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-xs font-semibold px-6 py-2.5 inline-flex items-center gap-2 transition-colors"
-                      >
-                        {savingSettings ? <Spinner size={14} color="white" /> : <Save size={14} />}
-                        <span>Save Institution Details</span>
-                      </button>
-                    </div>
+                    {editingSettings && (
+                      <div className="px-6 py-4 bg-[#F5F5F7]/50 flex items-center justify-end gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (bank) {
+                              setBankName(bank.bankName || '')
+                              setOrganizationEmail(bank.organizationEmail || '')
+                              setAddress(bank.address || '')
+                              setLocationImageProof(bank.locationImageProof || '')
+                              setBankLogo(bank.bankLogo || '')
+                            }
+                            setEditingSettings(false)
+                          }}
+                          className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold px-5 py-2.5 transition-colors"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingSettings}
+                          className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-xs font-semibold px-6 py-2.5 inline-flex items-center gap-2 transition-colors"
+                        >
+                          {savingSettings ? <Spinner size={14} color="white" /> : <Save size={14} />}
+                          <span>Save Institution Details</span>
+                        </button>
+                      </div>
+                    )}
                   </form>
                 </div>
               </div>

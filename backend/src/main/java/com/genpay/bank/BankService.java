@@ -103,6 +103,7 @@ public class BankService {
             bank.setOrganizationEmail(req.organizationEmail().trim().toLowerCase());
             bank.setAddress(req.address().trim());
             bank.setLocationImageProof(req.locationImageProof());
+            bank.setBankLogo(req.bankLogo());
             bank.setStatus(BankStatus.PENDING_APPROVAL);
             bank.setRejectionReason(null);
             bank.setReviewedAt(null);
@@ -115,6 +116,7 @@ public class BankService {
                     req.address().trim(),
                     req.locationImageProof()
             );
+            bank.setBankLogo(req.bankLogo());
         }
 
         bank = bankRepository.save(bank);
@@ -145,6 +147,9 @@ public class BankService {
         bank.setOrganizationEmail(req.organizationEmail().trim().toLowerCase());
         bank.setAddress(req.address().trim());
         bank.setLocationImageProof(req.locationImageProof());
+        if (req.bankLogo() != null) {
+            bank.setBankLogo(req.bankLogo().isBlank() ? null : req.bankLogo());
+        }
 
         bank = bankRepository.save(bank);
         auditService.record(managerUserId, AuditAction.BANK_UPDATED, "BANK", bank.getId().toString(),
@@ -917,6 +922,7 @@ public class BankService {
                 bank.getOrganizationEmail(),
                 bank.getAddress(),
                 bank.getLocationImageProof(),
+                bank.getBankLogo(),
                 bank.getStatus(),
                 bank.getRejectionReason(),
                 parseFormSchema(bank.getFormSchemaJson()),

@@ -9,6 +9,7 @@ public record AdminRegisteredBankResponse(
         String organizationEmail,
         String address,
         String locationImageProof,
+        String bankLogo,
         String managerName,
         String managerEmail,
         BankStatus status,

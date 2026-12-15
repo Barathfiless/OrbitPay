@@ -95,6 +95,7 @@ public class AdminManagementService {
                     bank.getOrganizationEmail(),
                     bank.getAddress(),
                     bank.getLocationImageProof(),
+                    bank.getBankLogo(),
                     manager != null ? manager.getDisplayName() : "Bank Manager",
                     manager != null ? manager.getEmail() : bank.getOrganizationEmail(),
                     bank.getStatus(),

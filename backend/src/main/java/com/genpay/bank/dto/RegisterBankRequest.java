@@ -18,6 +18,8 @@ public record RegisterBankRequest(
         String address,
 
         @NotBlank(message = "Location image proof is required")
-        String locationImageProof
+        String locationImageProof,
+
+        String bankLogo
 ) {
 }
