@@ -794,93 +794,308 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* ─── 1. HOME (CLEAN BORDERLESS CARDS, NO DARK BLUE/GREEN) ────────── */}
+          {/* ─── 1. HOME (IOS / APPLE WIDGET DASHBOARD) ────────── */}
           {activeNav === 'home' && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className={`${ADMIN_CARD} p-5 flex items-start justify-between gap-3`}>
+            <div className="w-full space-y-5">
+              {/* Top 4 KPI Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="bg-white rounded-[24px] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div>
-                    <p className="section-label">Registered Banks</p>
-                    <p className="text-3xl font-bold text-[#111827] mt-2 tabular-nums">
+                    <p className="text-[12px] font-medium text-[#6E6E73]">Registered Banks</p>
+                    <p className="text-[32px] font-semibold tracking-[-0.02em] text-[#1D1D1F] mt-1.5 tabular-nums">
                       {registeredBanks.length}
                     </p>
-                    <p className="text-xs text-[#6B7280] mt-1">
+                    <p className="text-[12px] text-[#6E6E73] mt-1">
                       {pausedBanksCount} server paused
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
-                    <Landmark size={20} />
+                  <div className="w-10 h-10 rounded-full bg-[#F5F5F7] text-[#007AFF] flex items-center justify-center flex-shrink-0">
+                    <Landmark size={18} />
                   </div>
                 </div>
 
-                <div className={`${ADMIN_CARD} p-5 flex items-start justify-between gap-3`}>
+                <div className="bg-white rounded-[24px] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div>
-                    <p className="section-label">Pending Bank Proofs</p>
-                    <p className="text-3xl font-bold text-[#111827] mt-2 tabular-nums">
+                    <p className="text-[12px] font-medium text-[#6E6E73]">Pending Bank Proofs</p>
+                    <p className="text-[32px] font-semibold tracking-[-0.02em] text-[#B25000] mt-1.5 tabular-nums">
                       {pendingApprovalsCount}
                     </p>
-                    <p className="text-xs text-[#6B7280] mt-1">
+                    <p className="text-[12px] text-[#6E6E73] mt-1">
                       {approvedBanksCount} approved
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
-                    <ShieldCheck size={20} />
+                  <div className="w-10 h-10 rounded-full bg-[#FF9500]/12 text-[#B25000] flex items-center justify-center flex-shrink-0">
+                    <ShieldCheck size={18} />
                   </div>
                 </div>
 
-                <div className={`${ADMIN_CARD} p-5 flex items-start justify-between gap-3`}>
+                <div className="bg-white rounded-[24px] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div>
-                    <p className="section-label">Total Customers</p>
-                    <p className="text-3xl font-bold text-[#111827] mt-2 tabular-nums">
+                    <p className="text-[12px] font-medium text-[#6E6E73]">Total Customers</p>
+                    <p className="text-[32px] font-semibold tracking-[-0.02em] text-[#1D7F3C] mt-1.5 tabular-nums">
                       {customers.length}
                     </p>
-                    <p className="text-xs text-[#6B7280] mt-1">
+                    <p className="text-[12px] text-[#6E6E73] mt-1">
                       {totalTxnsCount} network transfers
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
-                    <Users size={20} />
+                  <div className="w-10 h-10 rounded-full bg-[#34C759]/12 text-[#1D7F3C] flex items-center justify-center flex-shrink-0">
+                    <Users size={18} />
                   </div>
                 </div>
 
-                <div className={`${ADMIN_CARD} p-5 flex items-start justify-between gap-3`}>
+                <div className="bg-white rounded-[24px] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex items-start justify-between gap-3">
                   <div>
-                    <p className="section-label">Freezed Accounts</p>
-                    <p className="text-3xl font-bold text-[#111827] mt-2 tabular-nums">
+                    <p className="text-[12px] font-medium text-[#6E6E73]">Freezed Accounts</p>
+                    <p className="text-[32px] font-semibold tracking-[-0.02em] text-[#007AFF] mt-1.5 tabular-nums">
                       {frozenCustomers.length}
                     </p>
-                    <p className="text-xs text-[#6B7280] mt-1">
+                    <p className="text-[12px] text-[#6E6E73] mt-1">
                       Auto-freeze: {platformSettings.autoFreezeEnabled ? 'Active' : 'Off'}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
-                    <Snowflake size={20} />
+                  <div className="w-10 h-10 rounded-full bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center flex-shrink-0">
+                    <Snowflake size={18} />
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {ADMIN_NAV.filter((n) => n.id !== 'home').map((item) => {
-                  const Icon = item.icon
-                  return (
+              {/* Middle Row: Quick Actions + Recent Bank Registrations */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                <div className="lg:col-span-5 bg-white rounded-[28px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex flex-col justify-between gap-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
+                      Quick Actions
+                    </h3>
+                    <span className="text-[12px] text-[#86868B]">Super Admin</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {ADMIN_NAV.filter((n) => n.id !== 'home').map((item) => {
+                      const Icon = item.icon
+                      const meta =
+                        item.id === 'approvals'
+                          ? `${pendingApprovalsCount} pending`
+                          : item.id === 'banks'
+                          ? `${registeredBanks.length} banks`
+                          : item.id === 'customers'
+                          ? `${customers.length} users`
+                          : item.id === 'frozen'
+                          ? `${frozenCustomers.length} frozen`
+                          : item.id === 'mail'
+                          ? `${mailUnreadCount} unread`
+                          : platformSettings.autoFreezeEnabled
+                          ? 'Auto-freeze on'
+                          : 'System'
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setActiveNav(item.id)}
+                          className="text-left p-3.5 rounded-2xl bg-[#F5F5F7] hover:bg-[#ECECEE] transition-colors space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="w-8 h-8 rounded-full bg-white text-[#007AFF] flex items-center justify-center shadow-sm flex-shrink-0">
+                              <Icon size={15} />
+                            </span>
+                            <span className="text-[11px] font-medium text-[#6E6E73] tabular-nums truncate">
+                              {meta}
+                            </span>
+                          </div>
+                          <p className="text-[13px] font-semibold text-[#1D1D1F] truncate">
+                            {item.label}
+                          </p>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7 bg-white rounded-[28px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex flex-col justify-between gap-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
+                        Recent Bank Registrations
+                      </h3>
+                      <p className="text-[12px] text-[#6E6E73] mt-0.5">
+                        Institution charter applications and verification status
+                      </p>
+                    </div>
                     <button
-                      key={item.id}
                       type="button"
-                      onClick={() => setActiveNav(item.id)}
-                      className={`${ADMIN_CARD} p-5 text-left hover:shadow-md transition-shadow flex items-center justify-between gap-3`}
+                      onClick={() => setActiveNav('approvals')}
+                      className="text-[12px] font-medium text-[#007AFF] hover:underline flex-shrink-0"
                     >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center flex-shrink-0">
-                          <Icon size={20} />
-                        </div>
-                        <p className="text-base font-semibold text-[#111827] leading-snug">
-                          {item.label}
-                        </p>
-                      </div>
-                      <ArrowRight size={17} className="text-[#86868b] flex-shrink-0" />
+                      View All →
                     </button>
-                  )
-                })}
+                  </div>
+
+                  {banks.length === 0 ? (
+                    <div className="flex-1 rounded-2xl bg-[#F5F5F7] p-8 flex flex-col items-center justify-center text-center space-y-2">
+                      <Landmark size={24} className="text-[#86868B]" />
+                      <p className="text-[14px] font-semibold text-[#1D1D1F]">
+                        No bank registrations yet
+                      </p>
+                      <p className="text-[12px] text-[#6E6E73] max-w-sm">
+                        New partner banks registering on OrbitPay will appear here for proof verification.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl bg-[#F5F5F7] divide-y divide-black/[0.06] overflow-hidden">
+                      {banks.slice(0, 5).map((b) => {
+                        const st = String(b.status || '').toUpperCase()
+                        const pillCls =
+                          st === 'APPROVED'
+                            ? 'bg-[#34C759]/12 text-[#1D7F3C]'
+                            : st === 'REJECTED' || st === 'TERMINATED'
+                            ? 'bg-[#FF3B30]/12 text-[#D70015]'
+                            : 'bg-[#FF9500]/14 text-[#B25000]'
+                        const label =
+                          st === 'APPROVED'
+                            ? 'Approved'
+                            : st === 'REJECTED'
+                            ? 'Rejected'
+                            : st === 'TERMINATED'
+                            ? 'Terminated'
+                            : 'Pending'
+                        return (
+                          <div
+                            key={b.id}
+                            className="px-4 py-3 flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[13px] font-semibold text-[#1D1D1F] truncate">
+                                {b.bankName}
+                              </p>
+                              <p className="text-[11px] text-[#6E6E73] truncate">
+                                {b.organizationEmail || b.managerEmail}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2.5 flex-shrink-0">
+                              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${pillCls}`}>
+                                {label}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setActiveNav('approvals')}
+                                className="px-3 py-1 rounded-full bg-white hover:bg-[#ECECEE] text-[11px] font-medium text-[#1D1D1F] shadow-sm transition-colors"
+                              >
+                                Review
+                              </button>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Bottom Row: Recent Customers + Platform Governance Summary */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                <div className="lg:col-span-7 bg-white rounded-[28px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex flex-col justify-between gap-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
+                        Recent Customers
+                      </h3>
+                      <p className="text-[12px] text-[#6E6E73] mt-0.5">
+                        Registered customer accounts across the OrbitPay network
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveNav('customers')}
+                      className="text-[12px] font-medium text-[#007AFF] hover:underline flex-shrink-0"
+                    >
+                      View All →
+                    </button>
+                  </div>
+
+                  {customers.length === 0 ? (
+                    <div className="flex-1 rounded-2xl bg-[#F5F5F7] p-8 flex flex-col items-center justify-center text-center space-y-2">
+                      <Users size={24} className="text-[#86868B]" />
+                      <p className="text-[14px] font-semibold text-[#1D1D1F]">
+                        No customers registered yet
+                      </p>
+                      <p className="text-[12px] text-[#6E6E73]">
+                        Customer profiles will appear here once accounts are created.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl bg-[#F5F5F7] divide-y divide-black/[0.06] overflow-hidden">
+                      {customers.slice(0, 4).map((c) => {
+                        const isFrozen = Boolean(c.frozen || c.accountStatus === 'FROZEN')
+                        const isTerminated = c.accountStatus === 'TERMINATED'
+                        return (
+                          <div
+                            key={c.userId || c.id}
+                            className="px-4 py-3 flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[13px] font-semibold text-[#1D1D1F] truncate">
+                                {c.fullName || c.name}
+                              </p>
+                              <p className="text-[11px] text-[#6E6E73] truncate">
+                                {c.email}
+                              </p>
+                            </div>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
+                                isTerminated
+                                  ? 'bg-[#FF3B30]/12 text-[#D70015]'
+                                  : isFrozen
+                                  ? 'bg-[#007AFF]/12 text-[#007AFF]'
+                                  : 'bg-[#34C759]/12 text-[#1D7F3C]'
+                              }`}
+                            >
+                              {isTerminated ? 'Terminated' : isFrozen ? 'Frozen' : 'Active'}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="lg:col-span-5 bg-white rounded-[28px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex flex-col justify-between gap-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
+                      Platform Governance
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#34C759]/12 text-[#1D7F3C]">
+                      Live
+                    </span>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#F5F5F7] divide-y divide-black/[0.06] overflow-hidden text-[13px]">
+                    <div className="px-4 py-3 flex items-center justify-between">
+                      <span className="text-[#6E6E73]">Approved Banks</span>
+                      <span className="font-semibold text-[#1D7F3C] tabular-nums">{approvedBanksCount}</span>
+                    </div>
+                    <div className="px-4 py-3 flex items-center justify-between">
+                      <span className="text-[#6E6E73]">Rejected Banks</span>
+                      <span className="font-semibold text-[#D70015] tabular-nums">{rejectedBanksCount}</span>
+                    </div>
+                    <div className="px-4 py-3 flex items-center justify-between">
+                      <span className="text-[#6E6E73]">Paused Servers</span>
+                      <span className="font-semibold text-[#B25000] tabular-nums">{pausedBanksCount}</span>
+                    </div>
+                    <div className="px-4 py-3 flex items-center justify-between">
+                      <span className="text-[#6E6E73]">Auto-Freeze Protection</span>
+                      <span className="font-semibold text-[#007AFF]">
+                        {platformSettings.autoFreezeEnabled ? 'Active' : 'Off'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('settings')}
+                    className="w-full rounded-full bg-[#ECECEE] hover:bg-[#E2E2E6] text-[#1D1D1F] text-[13px] font-medium py-2.5 px-4 transition-colors"
+                  >
+                    Configure Platform Settings
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -973,175 +1188,263 @@ export default function AdminDashboard() {
             />
           )}
 
-          {/* ─── 6. SETTINGS ──────────────────────────────────────────────────── */}
+          {/* ─── 6. SETTINGS (IOS GROUPED SETTINGS) ───────────────────────────── */}
           {activeNav === 'settings' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className={`${ADMIN_CARD} p-6 space-y-5 lg:col-span-2`}>
-                <div className="flex items-center gap-3 pb-3 border-b border-[#F1F5F9]">
-                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
-                    <Snowflake size={20} />
+            <div className="mx-auto max-w-4xl space-y-6">
+              {/* Group 1: Admin Profile */}
+              <div className="space-y-2">
+                <p className="text-[12px] font-medium text-[#6E6E73] px-1">
+                  Account
+                </p>
+                <form
+                  onSubmit={handleSaveAdminProfile}
+                  className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden"
+                >
+                  <div className="px-6 py-4 flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-full bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center flex-shrink-0">
+                      <UserCheck size={18} />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="text-[15px] font-semibold text-[#1D1D1F]">
+                        Admin Profile
+                      </h2>
+                      <p className="text-[12px] text-[#6E6E73] truncate">
+                        Super Admin identity and display settings
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-[#111827]">
-                      Automatic UPI Freeze Policy
-                    </h2>
-                    <p className="text-sm text-[#6B7280]">
-                      Configure when high-frequency customer transactions trigger an automatic 3-day UPI freeze.
-                    </p>
-                  </div>
-                </div>
 
-                <form onSubmit={handleSaveSettings} className="space-y-4">
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      className="w-4 h-4 accent-[#0B1221]"
-                      checked={platformSettings.autoFreezeEnabled}
-                      onChange={(e) =>
-                        setPlatformSettings((p) => ({ ...p, autoFreezeEnabled: e.target.checked }))
-                      }
-                    />
-                    <span className="text-sm font-semibold text-[#111827]">
-                      Enable Automatic 3-Day UPI Freeze on High Transaction Velocity
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-[13px]">
+                    <span className="text-[#6E6E73]">Organization Email</span>
+                    <span className="font-medium text-[#007AFF]">
+                      {adminProfile?.email || '—'}
                     </span>
-                  </label>
+                  </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
                     <div>
-                      <label className="section-label block mb-1.5">
-                        Max Transactions Trigger
-                      </label>
-                      <input
-                        type="number"
-                        min="2"
-                        max="100"
-                        className="input-field"
-                        value={platformSettings.autoFreezeMaxTxns}
-                        onChange={(e) =>
-                          setPlatformSettings((p) => ({
-                            ...p,
-                            autoFreezeMaxTxns: parseInt(e.target.value, 10) || 5,
-                          }))
-                        }
-                      />
+                      <p className="text-[13px] font-medium text-[#1D1D1F]">Display Name</p>
+                      <p className="text-[11px] text-[#6E6E73]">
+                        Shown across approvals and governance mails
+                      </p>
                     </div>
-                    <div>
-                      <label className="section-label block mb-1.5">Window (Hours)</label>
-                      <input
-                        type="number"
-                        min="1"
-                        max="168"
-                        className="input-field"
-                        value={platformSettings.autoFreezeWindowHours}
-                        onChange={(e) =>
-                          setPlatformSettings((p) => ({
-                            ...p,
-                            autoFreezeWindowHours: parseInt(e.target.value, 10) || 24,
-                          }))
-                        }
-                      />
-                    </div>
-                    <div>
-                      <label className="section-label block mb-1.5">Freeze Duration (Days)</label>
-                      <input
-                        type="number"
-                        min="1"
-                        max="30"
-                        className="input-field"
-                        value={platformSettings.autoFreezeDays}
-                        onChange={(e) =>
-                          setPlatformSettings((p) => ({
-                            ...p,
-                            autoFreezeDays: parseInt(e.target.value, 10) || 3,
-                          }))
-                        }
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={savingSettings}
-                      className={`${SKY_BTN} px-6 py-2.5 text-sm`}
-                    >
-                      {savingSettings ? <Spinner size={15} color="white" /> : 'Save Freeze Policy'}
-                    </button>
-                  </div>
-                </form>
-              </div>
-
-              <div className={`${ADMIN_CARD} p-6 space-y-4`}>
-                <div className="flex items-center gap-3 pb-3 border-b border-[#F1F5F9]">
-                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
-                    <UserCheck size={20} />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-[#111827]">Admin Profile</h2>
-                    <p className="text-sm text-[#6B7280]">{adminProfile?.email}</p>
-                  </div>
-                </div>
-
-                <form onSubmit={handleSaveAdminProfile} className="space-y-4">
-                  <div>
-                    <label className="section-label block mb-1.5">Display Name</label>
                     <input
                       type="text"
-                      className="input-field"
+                      className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-[13px] font-medium text-[#1D1D1F] w-full sm:w-72 transition-colors"
                       value={adminDisplayName}
                       onChange={(e) => setAdminDisplayName(e.target.value)}
                       required
                     />
                   </div>
-                  <button
-                    type="submit"
-                    disabled={savingAdminProfile}
-                    className={`${SKY_BTN} w-full py-2.5 text-sm`}
-                  >
-                    {savingAdminProfile ? <Spinner size={15} color="white" /> : 'Update Profile'}
-                  </button>
+
+                  <div className="px-6 py-3.5 bg-[#F5F5F7]/45 flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={savingAdminProfile}
+                      className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-[13px] font-medium py-2 px-5 inline-flex items-center gap-2 shadow-sm transition-colors"
+                    >
+                      {savingAdminProfile ? <Spinner size={14} color="white" /> : 'Update Profile'}
+                    </button>
+                  </div>
                 </form>
               </div>
 
-              <div className={`${ADMIN_CARD} p-6 space-y-4`}>
-                <div className="flex items-center gap-3 pb-3 border-b border-[#F1F5F9]">
-                  <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] text-[#1d1d1f] flex items-center justify-center">
-                    <Lock size={20} />
+              {/* Group 2: Automatic UPI Freeze Policy */}
+              <div className="space-y-2">
+                <p className="text-[12px] font-medium text-[#6E6E73] px-1">
+                  Velocity &amp; Freeze Policy
+                </p>
+                <form
+                  onSubmit={handleSaveSettings}
+                  className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden"
+                >
+                  <div className="px-6 py-4 flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-full bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center flex-shrink-0">
+                      <Snowflake size={18} />
+                    </div>
+                    <div>
+                      <h2 className="text-[15px] font-semibold text-[#1D1D1F]">
+                        Automatic UPI Freeze Policy
+                      </h2>
+                      <p className="text-[12px] text-[#6E6E73]">
+                        Configure when high-frequency customer transactions trigger an automatic UPI freeze
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-[#111827]">Security Password</h2>
-                    <p className="text-sm text-[#6B7280]">Update Super Admin login password</p>
-                  </div>
-                </div>
 
-                <form onSubmit={handleChangeAdminPassword} className="space-y-4">
-                  <div>
-                    <label className="section-label block mb-1.5">Current Password</label>
+                  <div className="px-6 py-4 flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-[#1D1D1F]">
+                        Enable Automatic UPI Freeze
+                      </p>
+                      <p className="text-[11px] text-[#6E6E73] mt-0.5">
+                        Automatically freezes accounts exceeding the transaction velocity threshold
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={platformSettings.autoFreezeEnabled}
+                      onClick={() =>
+                        setPlatformSettings((p) => ({
+                          ...p,
+                          autoFreezeEnabled: !p.autoFreezeEnabled,
+                        }))
+                      }
+                      className={`relative inline-flex h-7 w-12 flex-shrink-0 cursor-pointer rounded-full transition-colors duration-200 ${
+                        platformSettings.autoFreezeEnabled ? 'bg-[#34C759]' : 'bg-[#E5E5EA]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition duration-200 mt-0.5 ${
+                          platformSettings.autoFreezeEnabled ? 'translate-x-5.5 ml-5' : 'translate-x-0.5'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <p className="text-[13px] font-medium text-[#1D1D1F]">
+                        Max Transactions Trigger
+                      </p>
+                      <p className="text-[11px] text-[#6E6E73]">
+                        Number of transfers before auto-freeze activates
+                      </p>
+                    </div>
+                    <input
+                      type="number"
+                      min="2"
+                      max="100"
+                      className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-[13px] font-semibold text-[#1D1D1F] tabular-nums w-28 text-center transition-colors"
+                      value={platformSettings.autoFreezeMaxTxns}
+                      onChange={(e) =>
+                        setPlatformSettings((p) => ({
+                          ...p,
+                          autoFreezeMaxTxns: parseInt(e.target.value, 10) || 5,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <p className="text-[13px] font-medium text-[#1D1D1F]">Window (Hours)</p>
+                      <p className="text-[11px] text-[#6E6E73]">
+                        Rolling time window to evaluate transaction count
+                      </p>
+                    </div>
+                    <input
+                      type="number"
+                      min="1"
+                      max="168"
+                      className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-[13px] font-semibold text-[#1D1D1F] tabular-nums w-28 text-center transition-colors"
+                      value={platformSettings.autoFreezeWindowHours}
+                      onChange={(e) =>
+                        setPlatformSettings((p) => ({
+                          ...p,
+                          autoFreezeWindowHours: parseInt(e.target.value, 10) || 24,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <p className="text-[13px] font-medium text-[#1D1D1F]">
+                        Freeze Duration (Days)
+                      </p>
+                      <p className="text-[11px] text-[#6E6E73]">
+                        How long the account stays frozen unless manually lifted
+                      </p>
+                    </div>
+                    <input
+                      type="number"
+                      min="1"
+                      max="30"
+                      className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-[13px] font-semibold text-[#1D1D1F] tabular-nums w-28 text-center transition-colors"
+                      value={platformSettings.autoFreezeDays}
+                      onChange={(e) =>
+                        setPlatformSettings((p) => ({
+                          ...p,
+                          autoFreezeDays: parseInt(e.target.value, 10) || 3,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="px-6 py-3.5 bg-[#F5F5F7]/45 flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={savingSettings}
+                      className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-[13px] font-medium py-2 px-5 inline-flex items-center gap-2 shadow-sm transition-colors"
+                    >
+                      {savingSettings ? <Spinner size={14} color="white" /> : 'Save Freeze Policy'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              {/* Group 3: Security Password */}
+              <div className="space-y-2">
+                <p className="text-[12px] font-medium text-[#6E6E73] px-1">
+                  Security
+                </p>
+                <form
+                  onSubmit={handleChangeAdminPassword}
+                  className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden"
+                >
+                  <div className="px-6 py-4 flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-full bg-[#ECECEE] text-[#1D1D1F] flex items-center justify-center flex-shrink-0">
+                      <Lock size={18} />
+                    </div>
+                    <div>
+                      <h2 className="text-[15px] font-semibold text-[#1D1D1F]">
+                        Security Password
+                      </h2>
+                      <p className="text-[12px] text-[#6E6E73]">
+                        Update Super Admin login password
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+                    <label className="text-[13px] font-medium text-[#1D1D1F]">
+                      Current Password
+                    </label>
                     <input
                       type="password"
-                      className="input-field"
+                      placeholder="Enter current password"
+                      className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-[13px] text-[#1D1D1F] placeholder-[#86868B] w-full sm:w-72 transition-colors"
                       value={oldPass}
                       onChange={(e) => setOldPass(e.target.value)}
                       required
                     />
                   </div>
-                  <div>
-                    <label className="section-label block mb-1.5">New Password</label>
+
+                  <div className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+                    <label className="text-[13px] font-medium text-[#1D1D1F]">
+                      New Password
+                    </label>
                     <input
                       type="password"
-                      className="input-field"
+                      placeholder="Enter new password"
+                      className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-[13px] text-[#1D1D1F] placeholder-[#86868B] w-full sm:w-72 transition-colors"
                       value={newPass}
                       onChange={(e) => setNewPass(e.target.value)}
                       required
                     />
                   </div>
-                  <button
-                    type="submit"
-                    disabled={savingPass}
-                    className={`${SKY_BTN} w-full py-2.5 text-sm`}
-                  >
-                    {savingPass ? <Spinner size={15} color="white" /> : 'Change Password'}
-                  </button>
+
+                  <div className="px-6 py-3.5 bg-[#F5F5F7]/45 flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={savingPass}
+                      className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-[13px] font-medium py-2 px-5 inline-flex items-center gap-2 shadow-sm transition-colors"
+                    >
+                      {savingPass ? <Spinner size={14} color="white" /> : 'Change Password'}
+                    </button>
+                  </div>
                 </form>
               </div>
             </div>
