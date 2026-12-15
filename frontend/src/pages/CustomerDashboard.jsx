@@ -330,14 +330,14 @@ function matchesFieldPattern(pattern, value) {
 
 function renderBankFormFields(bank, formValues, setFormValues) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       {(bank?.formSchema || []).map((field, idx) => {
-        const colClass = field.width === 'half' ? 'md:col-span-1' : 'md:col-span-2'
+        const colClass = field.width === 'full' ? 'sm:col-span-2' : 'sm:col-span-1'
         const fieldKey = `${field.name}-${idx}`
 
         if (field.type === 'section') {
           return (
-            <div key={fieldKey} className="md:col-span-2 pt-2 pb-1.5 border-b border-black/[0.06]">
+            <div key={fieldKey} className="sm:col-span-2 pt-2 pb-1.5 border-b border-black/[0.06]">
               <p className="text-[15px] font-semibold text-[#1D1D1F]">{field.label}</p>
               {field.placeholder && (
                 <p className="text-xs text-[#6E6E73] mt-0.5">{field.placeholder}</p>
@@ -857,127 +857,149 @@ export default function CustomerDashboard() {
   if (needsFirstBankAccount) {
     return (
       <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] flex flex-col">
-        <PortalHeader onRefresh={() => loadData(true)} refreshing={refreshing} />
+        <PortalHeader onRefresh={() => loadData(true)} refreshing={refreshing} hideNotifications />
 
-        <main className="max-w-xl w-full mx-auto px-4 sm:px-8 py-10 space-y-6">
+        <main
+          className={`w-full mx-auto px-4 sm:px-8 py-10 space-y-8 transition-all duration-500 ${
+            selectedBank ? 'max-w-[1360px]' : 'max-w-6xl'
+          }`}
+        >
           <div className="space-y-1 text-center">
             <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
               Open Your First Bank Account.
             </h1>
           </div>
 
-          {/* Available Partner Banks Selector */}
-          <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
-            <div className="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between">
-              <p className="text-xs font-semibold text-[#6E6E73]">Available Partner Banks</p>
-              <span className="text-xs font-medium text-[#6E6E73]">
-                {approvedBanks.length} available
-              </span>
-            </div>
-            {approvedBanks.length === 0 ? (
-              <div className="p-8 text-center text-sm text-[#6E6E73]">
-                No Admin-approved banks are available yet. Please check back once a bank is approved.
-              </div>
-            ) : (
-              <div className="divide-y divide-black/[0.06]">
-                {approvedBanks.map((bank) => {
-                  const isPicked = pickedOnboardingBank?.id === bank.id
-                  return (
-                    <div
-                      key={bank.id}
-                      onClick={() => {
-                        if (isPicked) {
-                          setPickedOnboardingBank(null)
-                          if (selectedBank?.id === bank.id) setSelectedBank(null)
-                        } else {
-                          setPickedOnboardingBank(bank)
-                          if (selectedBank && selectedBank.id !== bank.id) {
-                            setSelectedBank(null)
-                          }
-                        }
-                      }}
-                      className={`p-5 sm:px-6 flex items-center justify-between gap-4 cursor-pointer transition-colors ${
-                        isPicked ? 'bg-[#F5F5F7]' : 'hover:bg-[#F5F5F7]/60'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <BankLogoBadge bankName={bank.bankName} bankLogo={bank.bankLogo} size={40} />
-                        <div className="space-y-0.5 min-w-0">
-                          <h3 className="text-base font-bold text-[#1D1D1F]">{bank.bankName}</h3>
-                        </div>
-                      </div>
-                      <span
-                        className={`w-6 h-6 rounded-full border-[1.5px] flex items-center justify-center flex-shrink-0 transition-colors ${
-                          isPicked
-                            ? 'bg-[#0071E3] border-[#0071E3] text-white'
-                            : 'border-[#D1D5DB] text-transparent'
-                        }`}
-                      >
-                        <CheckCircle2 size={14} strokeWidth={2.4} />
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Centered Select Bank Button Outside List */}
-          {approvedBanks.length > 0 && (
-            <div className="flex justify-center">
-              <button
-                type="button"
-                disabled={!pickedOnboardingBank}
-                onClick={() => pickedOnboardingBank && handleOpenApply(pickedOnboardingBank)}
-                className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-semibold px-7 py-2.5 inline-flex items-center gap-2 shadow-sm transition-colors"
-              >
-                <span>
-                  {pickedOnboardingBank
-                    ? `Select Bank — ${pickedOnboardingBank.bankName}`
-                    : 'Select Bank'}
-                </span>
-                <span className="w-5 h-5 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
-                  <ChevronRight size={12} strokeWidth={2.4} />
-                </span>
-              </button>
-            </div>
-          )}
-
-          {/* Bank Management Account Creation Form */}
-          {selectedBank && (
-            <div className="bg-white rounded-[28px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.05] overflow-hidden">
-              <div className="px-6 py-5 border-b border-black/[0.06] flex items-center gap-3">
-                <BankLogoBadge bankName={selectedBank.bankName} bankLogo={selectedBank.bankLogo} size={36} />
-                <div>
-                  <h2 className="text-lg font-bold tracking-tight text-[#1D1D1F]">
-                    Account Creation Form — {selectedBank.bankName}
-                  </h2>
+          <div className="flex flex-col lg:flex-row items-start justify-center">
+            {/* Left Half: Available Partner Banks Selector & Select Bank Button */}
+            <div
+              className={`w-full max-w-xl mx-auto lg:mx-0 space-y-6 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                selectedBank
+                  ? 'lg:w-[38%] lg:max-w-none lg:sticky lg:top-20 lg:self-start'
+                  : 'lg:w-[576px]'
+              }`}
+            >
+              <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
+                <div className="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between">
+                  <p className="text-xs font-semibold text-[#6E6E73]">Available Partner Banks</p>
+                  <span className="text-xs font-medium text-[#6E6E73]">
+                    {approvedBanks.length} available
+                  </span>
                 </div>
+                {approvedBanks.length === 0 ? (
+                  <div className="p-8 text-center text-sm text-[#6E6E73]">
+                    No Admin-approved banks are available yet. Please check back once a bank is approved.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-black/[0.06]">
+                    {approvedBanks.map((bank) => {
+                      const isPicked = pickedOnboardingBank?.id === bank.id
+                      return (
+                        <div
+                          key={bank.id}
+                          onClick={() => {
+                            if (isPicked) {
+                              setPickedOnboardingBank(null)
+                              if (selectedBank?.id === bank.id) setSelectedBank(null)
+                            } else {
+                              setPickedOnboardingBank(bank)
+                              if (selectedBank && selectedBank.id !== bank.id) {
+                                setSelectedBank(null)
+                              }
+                            }
+                          }}
+                          className={`p-5 sm:px-6 flex items-center justify-between gap-4 cursor-pointer transition-colors ${
+                            isPicked ? 'bg-[#F5F5F7]' : 'hover:bg-[#F5F5F7]/60'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <BankLogoBadge bankName={bank.bankName} bankLogo={bank.bankLogo} size={40} />
+                            <div className="space-y-0.5 min-w-0">
+                              <h3 className="text-base font-bold text-[#1D1D1F]">{bank.bankName}</h3>
+                            </div>
+                          </div>
+                          <span
+                            className={`w-6 h-6 rounded-full border-[1.5px] flex items-center justify-center flex-shrink-0 transition-colors ${
+                              isPicked
+                                ? 'bg-[#0071E3] border-[#0071E3] text-white'
+                                : 'border-[#D1D5DB] text-transparent'
+                            }`}
+                          >
+                            <CheckCircle2 size={14} strokeWidth={2.4} />
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
-              <form onSubmit={handleSubmitApplication} className="p-6 space-y-4">
-                {renderBankFormFields(selectedBank, formValues, setFormValues)}
 
-                <div className="pt-4 flex items-center justify-end border-t border-black/[0.06]">
+              {/* Centered Select Bank Button Outside List */}
+              {approvedBanks.length > 0 && (
+                <div className="flex justify-center">
                   <button
-                    type="submit"
-                    disabled={submittingApp}
-                    className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-xs font-semibold py-2.5 px-6 inline-flex items-center gap-2 transition-colors"
+                    type="button"
+                    disabled={!pickedOnboardingBank}
+                    onClick={() => pickedOnboardingBank && handleOpenApply(pickedOnboardingBank)}
+                    className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-semibold px-7 py-2.5 inline-flex items-center gap-2 shadow-sm transition-colors"
                   >
-                    {submittingApp ? (
-                      <Spinner size={15} color="white" />
-                    ) : (
-                      <>
-                        <span>Submit KYC Application</span>
-                        <span className="w-5 h-5 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
-                          <Send size={10} strokeWidth={2.2} />
-                        </span>
-                      </>
-                    )}
+                    <span>
+                      {pickedOnboardingBank
+                        ? `Select Bank - ${pickedOnboardingBank.bankName}`
+                        : 'Select Bank'}
+                    </span>
+                    <span className="w-5 h-5 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
+                      <ChevronRight size={12} strokeWidth={2.4} />
+                    </span>
                   </button>
                 </div>
-              </form>
+              )}
             </div>
-          )}
+
+            {/* Right Half: Bank Management Account Creation Form */}
+            <div
+              className={`w-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                selectedBank
+                  ? 'lg:w-[62%] lg:pl-8 mt-8 lg:mt-0 opacity-100 translate-x-0'
+                  : 'lg:w-0 lg:pl-0 mt-0 opacity-0 translate-x-6 overflow-hidden max-h-0 pointer-events-none'
+              }`}
+            >
+              {selectedBank && (
+                <div className="bg-white rounded-[28px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.05] overflow-hidden">
+                  <div className="px-6 py-5 border-b border-black/[0.06] flex items-center gap-3">
+                    <BankLogoBadge bankName={selectedBank.bankName} bankLogo={selectedBank.bankLogo} size={36} />
+                    <div>
+                      <h2 className="text-lg font-bold tracking-tight text-[#1D1D1F]">
+                        Account Creation Form — {selectedBank.bankName}
+                      </h2>
+                    </div>
+                  </div>
+                  <form onSubmit={handleSubmitApplication} className="p-6 space-y-4">
+                    {renderBankFormFields(selectedBank, formValues, setFormValues)}
+
+                    <div className="pt-4 flex items-center justify-end border-t border-black/[0.06]">
+                      <button
+                        type="submit"
+                        disabled={submittingApp}
+                        className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-xs font-semibold py-2.5 px-6 inline-flex items-center gap-2 transition-colors"
+                      >
+                        {submittingApp ? (
+                          <Spinner size={15} color="white" />
+                        ) : (
+                          <>
+                            <span>Submit KYC Application</span>
+                            <span className="w-5 h-5 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
+                              <Send size={10} strokeWidth={2.2} />
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+            </div>
+          </div>
         </main>
       </div>
     )

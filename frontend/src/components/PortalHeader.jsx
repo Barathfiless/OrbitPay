@@ -15,6 +15,7 @@ export default function PortalHeader({
   sidebarOpen = true,
   onRefresh,
   refreshing = false,
+  hideNotifications = false,
 }) {
   const { user, logout } = useAuth()
   const roleKey = user?.role || 'CUSTOMER'
@@ -101,7 +102,7 @@ export default function PortalHeader({
             <span>{latencyMs !== null ? `${latencyMs} ms` : '—'}</span>
           </div>
 
-          <NotificationBell appleLight />
+          {!hideNotifications && <NotificationBell appleLight />}
         </div>
       </div>
     </header>
