@@ -22,6 +22,11 @@ import {
   Download,
   X,
   ArrowRight,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
+  Copy,
+  SlidersHorizontal,
 } from 'lucide-react'
 import Spinner from './Spinner.jsx'
 import DocumentUploadField from './DocumentUploadField.jsx'
@@ -79,7 +84,62 @@ function formatCardNumber(num = '') {
   return String(num).replace(/[^0-9]/g, '').replace(/(.{4})/g, '$1 ').trim()
 }
 
-/* ─── 2. CREATION FORM (KYC TEMPLATE + PINCODE AUTO-DETECT + PDF/IMAGE PROOFS) ─── */
+/* ─── 2. CREATION FORM (CUSTOM DRAG-AND-DROP BUILDER + PATTERNS + LIVE PREVIEW) ─── */
+const PATTERN_PRESETS = [
+  { id: 'none', label: 'No pattern', regex: '', hint: '' },
+  {
+    id: 'pan',
+    label: 'PAN Card',
+    regex: '^[A-Z]{5}[0-9]{4}[A-Z]$',
+    hint: 'Must be 10 characters: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)',
+  },
+  {
+    id: 'aadhaar',
+    label: 'Aadhaar (12 digits)',
+    regex: '^(\\d{4}-\\d{4}-\\d{4}|\\d{12})$',
+    hint: 'Must be 12 digits (XXXX-XXXX-XXXX)',
+  },
+  {
+    id: 'mobile',
+    label: 'Indian Mobile (10 digits)',
+    regex: '^[6-9][0-9]{9}$',
+    hint: 'Must be 10 digits starting with 6, 7, 8, or 9',
+  },
+  {
+    id: 'pincode',
+    label: 'Pincode (6 digits)',
+    regex: '^[0-9]{6}$',
+    hint: 'Must be a 6-digit pincode',
+  },
+  {
+    id: 'email',
+    label: 'Email Address',
+    regex: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$',
+    hint: 'Enter a valid email address',
+  },
+  {
+    id: 'numeric',
+    label: 'Numbers Only',
+    regex: '^[0-9]+$',
+    hint: 'Only numeric digits are allowed',
+  },
+  {
+    id: 'alpha',
+    label: 'Letters & Spaces Only',
+    regex: '^[A-Za-z ]+$',
+    hint: 'Only letters and spaces are allowed',
+  },
+]
+
+function testCustomPattern(pattern, value) {
+  if (!pattern || !value) return true
+  try {
+    return new RegExp(pattern).test(String(value))
+  } catch {
+    return true
+  }
+}
+
 export function BankCreationFormView({
   fields,
   setFields,
@@ -89,6 +149,9 @@ export function BankCreationFormView({
 }) {
   const [previewValues, setPreviewValues] = useState({})
   const [lookingUpPin, setLookingUpPin] = useState(false)
+  const [dragIndex, setDragIndex] = useState(null)
+  const [dragOverIndex, setDragOverIndex] = useState(null)
+  const [expandedIdx, setExpandedIdx] = useState(null)
 
   const handlePreviewChange = async (fieldName, value) => {
     setPreviewValues((prev) => ({ ...prev, [fieldName]: value }))
@@ -106,55 +169,116 @@ export function BankCreationFormView({
             state: geo.state || prev.state || '',
             district: geo.district || prev.district || '',
             city: geo.city || prev.city || '',
+            taluk: geo.taluk || prev.taluk || '',
           }))
         }
       }
     }
   }
 
-  const addField = () => {
+  const addField = (type = 'text') => {
+    const newIndex = fields.length
     setFields((prev) => [
       ...prev,
       {
-        name: `custom_field_${Date.now()}`,
-        label: 'New Field',
-        type: 'text',
+        name: `${type === 'section' ? 'section' : 'custom_field'}_${Date.now()}`,
+        label: type === 'section' ? 'Section Heading' : 'New Field',
+        type,
         required: false,
         placeholder: '',
-        options: [],
+        options: type === 'select' || type === 'radio' ? ['Option 1', 'Option 2'] : [],
+        width: 'full',
+        pattern: '',
+        patternMessage: '',
       },
     ])
+    setExpandedIdx(newIndex)
   }
 
   const updateField = (idx, patch) => {
     setFields((prev) => prev.map((f, i) => (i === idx ? { ...f, ...patch } : f)))
   }
 
+  const duplicateField = (idx) => {
+    const source = fields[idx]
+    if (!source) return
+    const copy = {
+      ...source,
+      name: `${source.name}_copy_${Date.now().toString().slice(-4)}`,
+      label: `${source.label} (Copy)`,
+      options: source.options ? [...source.options] : [],
+    }
+    setFields((prev) => {
+      const next = [...prev]
+      next.splice(idx + 1, 0, copy)
+      return next
+    })
+  }
+
+  const moveField = (idx, delta) => {
+    const target = idx + delta
+    if (target < 0 || target >= fields.length) return
+    setFields((prev) => {
+      const next = [...prev]
+      const [moved] = next.splice(idx, 1)
+      next.splice(target, 0, moved)
+      return next
+    })
+    if (expandedIdx === idx) setExpandedIdx(target)
+    else if (expandedIdx === target) setExpandedIdx(idx)
+  }
+
+  const handleDropOn = (targetIdx) => {
+    if (dragIndex === null || dragIndex === targetIdx) {
+      setDragIndex(null)
+      setDragOverIndex(null)
+      return
+    }
+    setFields((prev) => {
+      const next = [...prev]
+      const [moved] = next.splice(dragIndex, 1)
+      next.splice(targetIdx, 0, moved)
+      return next
+    })
+    setDragIndex(null)
+    setDragOverIndex(null)
+    setExpandedIdx(null)
+  }
+
   const removeField = (idx) => {
     setFields((prev) => prev.filter((_, i) => i !== idx))
+    if (expandedIdx === idx) setExpandedIdx(null)
   }
 
   return (
     <div className="space-y-5">
-      <div className="panel p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-[#475569]">
-          <FileText size={15} className="text-[#0071E3]" />
+      {/* Top Toolbar */}
+      <div className="bg-white rounded-[24px] p-4 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 text-[13px] text-[#6E6E73]">
+          <FileText size={16} className="text-[#0071E3] flex-shrink-0" />
           <span>
-            Configure customer KYC fields: PAN Card, Address + Pincode (auto-detects State, District, City), Aadhaar, Mobile Number, and PDF/Image Proofs.
+            Drag and drop fields to reorder, customize any field type, layout width, or validation pattern, and preview live.
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setFields(defaultTemplate)}
-            className="btn-secondary text-xs py-2 px-3"
+            className="px-4 py-2 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E6] text-[#1D1D1F] text-[12px] font-medium transition-colors"
           >
             Load Standard KYC Template
           </button>
           <button
             type="button"
-            onClick={addField}
-            className="btn-secondary text-xs py-2 px-3"
+            onClick={() => addField('section')}
+            className="px-4 py-2 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E6] text-[#1D1D1F] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors"
+          >
+            <Plus size={14} /> Add Section
+          </button>
+          <button
+            type="button"
+            onClick={() => addField('text')}
+            className="px-4 py-2 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E6] text-[#1D1D1F] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors"
           >
             <Plus size={14} /> Add Field
           </button>
@@ -162,7 +286,7 @@ export function BankCreationFormView({
             type="button"
             disabled={savingSchema}
             onClick={onSaveSchema}
-            className="btn-primary text-xs py-2 px-4"
+            className="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-[12px] font-medium inline-flex items-center gap-1.5 shadow-sm transition-colors"
           >
             {savingSchema ? <Spinner size={14} color="white" /> : <Save size={14} />}
             <span>Publish Form</span>
@@ -171,129 +295,350 @@ export function BankCreationFormView({
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        {/* Left: Template Field Builder */}
-        <div className="xl:col-span-7 panel p-5 space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+        {/* Left: Drag-and-Drop Custom Field Builder */}
+        <div className="xl:col-span-7 bg-white rounded-[28px] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-3">
+          <div className="flex items-center justify-between pb-3 border-b border-black/[0.06]">
+            <span className="text-[14px] font-semibold text-[#1D1D1F]">
               Form Fields ({fields.length})
             </span>
+            <span className="text-[12px] text-[#6E6E73]">
+              Drag handle or use arrows to arrange
+            </span>
           </div>
-          {fields.map((field, idx) => (
-            <div
-              key={`${field.name}-${idx}`}
-              className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center p-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC]"
-            >
-              <div className="md:col-span-3">
-                <label className="text-[10px] font-bold uppercase text-[#64748B]">Field Label</label>
-                <input
-                  type="text"
-                  className="input-field py-1.5 text-xs mt-1"
-                  value={field.label}
-                  onChange={(e) => updateField(idx, { label: e.target.value })}
-                />
-              </div>
-              <div className="md:col-span-3">
-                <label className="text-[10px] font-bold uppercase text-[#64748B]">Field Key</label>
-                <input
-                  type="text"
-                  className="input-field py-1.5 text-xs font-mono mt-1"
-                  value={field.name}
-                  onChange={(e) =>
-                    updateField(idx, { name: e.target.value.replace(/[^a-zA-Z0-9_]/g, '_') })
-                  }
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="text-[10px] font-bold uppercase text-[#64748B]">Input Type</label>
-                <select
-                  className="input-field py-1.5 text-xs mt-1"
-                  value={field.type}
-                  onChange={(e) => updateField(idx, { type: e.target.value })}
-                >
-                  <option value="text">Text</option>
-                  <option value="tel">Mobile / Tel</option>
-                  <option value="date">Date</option>
-                  <option value="textarea">Address / Textarea</option>
-                  <option value="select">Dropdown</option>
-                  <option value="document">Proof (PDF or Image)</option>
-                  <option value="photo">Photo Only</option>
-                </select>
-              </div>
-              <div className="md:col-span-3">
-                <label className="text-[10px] font-bold uppercase text-[#64748B]">
-                  {field.type === 'select' ? 'Options (comma-separated)' : 'Placeholder / Helper'}
-                </label>
-                <input
-                  type="text"
-                  className="input-field py-1.5 text-xs mt-1"
-                  value={
-                    field.type === 'select'
-                      ? (field.options || []).join(', ')
-                      : field.placeholder || ''
-                  }
-                  onChange={(e) =>
-                    field.type === 'select'
-                      ? updateField(idx, {
-                          options: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
-                        })
-                      : updateField(idx, { placeholder: e.target.value })
-                  }
-                />
-              </div>
-              <div className="md:col-span-1 flex items-center justify-between md:justify-end gap-2 pt-4">
-                <label className="inline-flex items-center gap-1 text-xs text-[#334155] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(field.required)}
-                    onChange={(e) => updateField(idx, { required: e.target.checked })}
-                    className="accent-[#0071E3]"
-                  />
-                  <span>Req</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => removeField(idx)}
-                  className="p-1.5 rounded-lg text-[#DC2626] hover:bg-[#FEF2F2]"
-                  title="Remove field"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
+
+          {fields.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-[#F5F5F7] text-center space-y-2">
+              <p className="text-[13px] font-medium text-[#1D1D1F]">No fields yet</p>
+              <p className="text-[12px] text-[#6E6E73]">
+                Click Add Field or Load Standard KYC Template to start building your custom form.
+              </p>
             </div>
-          ))}
+          ) : (
+            <div className="space-y-3">
+              {fields.map((field, idx) => {
+                const isExpanded = expandedIdx === idx
+                const isDragOver = dragOverIndex === idx && dragIndex !== idx
+                const isDragging = dragIndex === idx
+                const hasOptions = field.type === 'select' || field.type === 'radio'
+
+                return (
+                  <div
+                    key={`${field.name}-${idx}`}
+                    draggable
+                    onDragStart={(e) => {
+                      setDragIndex(idx)
+                      e.dataTransfer.effectAllowed = 'move'
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault()
+                      if (dragOverIndex !== idx) setDragOverIndex(idx)
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      handleDropOn(idx)
+                    }}
+                    onDragEnd={() => {
+                      setDragIndex(null)
+                      setDragOverIndex(null)
+                    }}
+                    className={`rounded-2xl p-3.5 transition-all border ${
+                      isDragOver
+                        ? 'border-[#0071E3] bg-[#0071E3]/[0.04] ring-2 ring-[#0071E3]/20'
+                        : isDragging
+                        ? 'opacity-50 border-black/15 bg-[#F5F5F7]'
+                        : 'border-black/[0.06] bg-[#F5F5F7]/75 hover:bg-[#F5F5F7]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start gap-2.5">
+                      {/* Drag Handle & Order Number */}
+                      <div className="flex items-center gap-1 pt-6 cursor-grab active:cursor-grabbing text-[#86868B] hover:text-[#1D1D1F]">
+                        <GripVertical size={16} />
+                        <span className="text-[11px] font-medium tabular-nums w-4 text-center">
+                          {idx + 1}
+                        </span>
+                      </div>
+
+                      {/* Main Editable Inputs */}
+                      <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                        <div className="sm:col-span-3">
+                          <label className="text-[11px] font-medium text-[#6E6E73]">
+                            Field Label
+                          </label>
+                          <input
+                            type="text"
+                            className="w-full rounded-xl bg-white border border-black/[0.08] focus:border-[#0071E3] focus:outline-none px-3 py-1.5 text-[12px] text-[#1D1D1F] mt-1"
+                            value={field.label}
+                            onChange={(e) => updateField(idx, { label: e.target.value })}
+                          />
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="text-[11px] font-medium text-[#6E6E73]">
+                            Field Key
+                          </label>
+                          <input
+                            type="text"
+                            className="w-full rounded-xl bg-white border border-black/[0.08] focus:border-[#0071E3] focus:outline-none px-3 py-1.5 text-[12px] text-[#1D1D1F] mt-1"
+                            value={field.name}
+                            onChange={(e) =>
+                              updateField(idx, {
+                                name: e.target.value.replace(/[^a-zA-Z0-9_]/g, '_'),
+                              })
+                            }
+                          />
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="text-[11px] font-medium text-[#6E6E73]">
+                            Input Type
+                          </label>
+                          <select
+                            className="w-full rounded-xl bg-white border border-black/[0.08] focus:border-[#0071E3] focus:outline-none px-2.5 py-1.5 text-[12px] text-[#1D1D1F] mt-1"
+                            value={field.type}
+                            onChange={(e) => updateField(idx, { type: e.target.value })}
+                          >
+                            <option value="text">Text</option>
+                            <option value="email">Email</option>
+                            <option value="tel">Mobile / Phone</option>
+                            <option value="number">Number</option>
+                            <option value="date">Date</option>
+                            <option value="textarea">Address / Multi-line</option>
+                            <option value="select">Dropdown</option>
+                            <option value="radio">Radio Choices</option>
+                            <option value="checkbox">Checkbox</option>
+                            <option value="document">Proof (PDF or Image)</option>
+                            <option value="photo">Photo Only</option>
+                            <option value="section">Section Heading</option>
+                          </select>
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="text-[11px] font-medium text-[#6E6E73]">
+                            {hasOptions ? 'Options (comma-separated)' : 'Placeholder / Helper'}
+                          </label>
+                          <input
+                            type="text"
+                            className="w-full rounded-xl bg-white border border-black/[0.08] focus:border-[#0071E3] focus:outline-none px-3 py-1.5 text-[12px] text-[#1D1D1F] mt-1"
+                            value={
+                              hasOptions
+                                ? (field.options || []).join(', ')
+                                : field.placeholder || ''
+                            }
+                            onChange={(e) =>
+                              hasOptions
+                                ? updateField(idx, {
+                                    options: e.target.value
+                                      .split(',')
+                                      .map((s) => s.trim())
+                                      .filter(Boolean),
+                                  })
+                                : updateField(idx, { placeholder: e.target.value })
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      {/* Row Controls: Required, Move Up/Down, Pattern/Layout, Duplicate, Delete */}
+                      <div className="flex items-center gap-1 pt-5 flex-shrink-0">
+                        {field.type !== 'section' && (
+                          <label
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1D1D1F] cursor-pointer px-2 py-1 rounded-full bg-white border border-black/[0.06] mr-0.5"
+                            title="Required field"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={Boolean(field.required)}
+                              onChange={(e) =>
+                                updateField(idx, { required: e.target.checked })
+                              }
+                              className="accent-[#0071E3]"
+                            />
+                            <span>Req</span>
+                          </label>
+                        )}
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveField(idx, -1)}
+                          className="p-1.5 rounded-full text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-white disabled:opacity-30 transition-colors"
+                          title="Move up"
+                        >
+                          <ArrowUp size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === fields.length - 1}
+                          onClick={() => moveField(idx, 1)}
+                          className="p-1.5 rounded-full text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-white disabled:opacity-30 transition-colors"
+                          title="Move down"
+                        >
+                          <ArrowDown size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setExpandedIdx(isExpanded ? null : idx)}
+                          className={`p-1.5 rounded-full transition-colors ${
+                            isExpanded || field.pattern || field.width === 'half'
+                              ? 'bg-[#0071E3]/12 text-[#0071E3]'
+                              : 'text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-white'
+                          }`}
+                          title="Pattern & layout settings"
+                        >
+                          <SlidersHorizontal size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => duplicateField(idx)}
+                          className="p-1.5 rounded-full text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-white transition-colors"
+                          title="Duplicate field"
+                        >
+                          <Copy size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeField(idx)}
+                          className="p-1.5 rounded-full text-[#D70015] hover:bg-[#FF3B30]/10 transition-colors"
+                          title="Remove field"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Expandable Pattern & Layout Customization */}
+                    {isExpanded && (
+                      <div className="mt-3 pt-3 border-t border-black/[0.06] grid grid-cols-1 sm:grid-cols-12 gap-3 pl-6">
+                        <div className="sm:col-span-3">
+                          <label className="text-[11px] font-medium text-[#6E6E73]">
+                            Field Width
+                          </label>
+                          <select
+                            className="w-full rounded-xl bg-white border border-black/[0.08] focus:border-[#0071E3] focus:outline-none px-2.5 py-1.5 text-[12px] text-[#1D1D1F] mt-1"
+                            value={field.width || 'full'}
+                            onChange={(e) => updateField(idx, { width: e.target.value })}
+                          >
+                            <option value="full">Full Width</option>
+                            <option value="half">Half Width (2-column)</option>
+                          </select>
+                        </div>
+
+                        <div className="sm:col-span-3">
+                          <label className="text-[11px] font-medium text-[#6E6E73]">
+                            Pattern Preset
+                          </label>
+                          <select
+                            className="w-full rounded-xl bg-white border border-black/[0.08] focus:border-[#0071E3] focus:outline-none px-2.5 py-1.5 text-[12px] text-[#1D1D1F] mt-1"
+                            value={
+                              PATTERN_PRESETS.find((p) => p.regex === (field.pattern || ''))
+                                ?.id || 'custom'
+                            }
+                            onChange={(e) => {
+                              const preset = PATTERN_PRESETS.find((p) => p.id === e.target.value)
+                              if (preset) {
+                                updateField(idx, {
+                                  pattern: preset.regex,
+                                  patternMessage: preset.hint,
+                                })
+                              }
+                            }}
+                          >
+                            {PATTERN_PRESETS.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.label}
+                              </option>
+                            ))}
+                            <option value="custom">Custom Regex</option>
+                          </select>
+                        </div>
+
+                        <div className="sm:col-span-3">
+                          <label className="text-[11px] font-medium text-[#6E6E73]">
+                            Validation Pattern (Regex)
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. ^[A-Z0-9]{8}$"
+                            className="w-full rounded-xl bg-white border border-black/[0.08] focus:border-[#0071E3] focus:outline-none px-3 py-1.5 text-[12px] text-[#1D1D1F] mt-1"
+                            value={field.pattern || ''}
+                            onChange={(e) => updateField(idx, { pattern: e.target.value })}
+                          />
+                        </div>
+
+                        <div className="sm:col-span-3">
+                          <label className="text-[11px] font-medium text-[#6E6E73]">
+                            Pattern Error Message
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Message shown if invalid"
+                            className="w-full rounded-xl bg-white border border-black/[0.08] focus:border-[#0071E3] focus:outline-none px-3 py-1.5 text-[12px] text-[#1D1D1F] mt-1"
+                            value={field.patternMessage || ''}
+                            onChange={(e) =>
+                              updateField(idx, { patternMessage: e.target.value })
+                            }
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
 
         {/* Right: Outputted Customer Form Preview */}
-        <div className="xl:col-span-5 panel p-5 space-y-4 xl:sticky xl:top-20 border-[#CBD5E1] bg-white">
-          <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
+        <div className="xl:col-span-5 bg-white rounded-[28px] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-4 xl:sticky xl:top-20">
+          <div className="flex items-center justify-between pb-3 border-b border-black/[0.06]">
             <div>
-              <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#0071E3]">
+              <p className="text-[11px] font-medium text-[#0071E3]">
                 Outputted Form Preview
               </p>
-              <h3 className="text-sm font-bold text-[#111827] mt-0.5">
+              <h3 className="text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F] mt-0.5">
                 Customer Account Opening Form
               </h3>
             </div>
-            <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
+            <span className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#0071E3]/10 text-[#0071E3]">
               Live Preview
             </span>
           </div>
 
-          <div className="space-y-3.5 max-h-[68vh] overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 max-h-[68vh] overflow-y-auto pr-1">
             {fields.length === 0 ? (
-              <p className="text-xs text-[#64748B] text-center py-6">
+              <p className="sm:col-span-2 text-[13px] text-[#6E6E73] text-center py-6">
                 No fields configured yet. Click &ldquo;Load Standard KYC Template&rdquo; or &ldquo;Add Field&rdquo;.
               </p>
             ) : (
               fields.map((field, idx) => {
                 const val = previewValues[field.name] || ''
                 const isPin = field.name.toLowerCase().includes('pincode')
+                const colClass = field.width === 'half' ? 'sm:col-span-1' : 'sm:col-span-2'
+                const patternInvalid =
+                  field.pattern && val && !testCustomPattern(field.pattern, val)
+
+                if (field.type === 'section') {
+                  return (
+                    <div
+                      key={`preview-${field.name}-${idx}`}
+                      className="sm:col-span-2 pt-2 pb-1 border-b border-black/[0.06]"
+                    >
+                      <p className="text-[14px] font-semibold text-[#1D1D1F]">
+                        {field.label}
+                      </p>
+                      {field.placeholder && (
+                        <p className="text-[11px] text-[#6E6E73] mt-0.5">
+                          {field.placeholder}
+                        </p>
+                      )}
+                    </div>
+                  )
+                }
+
                 return (
-                  <div key={`preview-${field.name}-${idx}`} className="space-y-1">
-                    <label className="block text-xs font-semibold text-[#1E293B]">
-                      {field.label}
-                      {field.required && <span className="text-[#DC2626] ml-0.5">*</span>}
-                    </label>
+                  <div key={`preview-${field.name}-${idx}`} className={`${colClass} space-y-1.5`}>
+                    {field.type !== 'checkbox' && (
+                      <label className="block text-[12px] font-medium text-[#6E6E73]">
+                        {field.label}
+                        {field.required && <span className="text-[#D70015] ml-0.5">*</span>}
+                      </label>
+                    )}
                     {field.type === 'document' || field.type === 'photo' ? (
                       <DocumentUploadField
                         label={field.label}
@@ -304,7 +649,7 @@ export function BankCreationFormView({
                       />
                     ) : field.type === 'select' ? (
                       <select
-                        className="input-field py-2 text-xs"
+                        className="w-full rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-3.5 py-2 text-[13px] text-[#1D1D1F]"
                         value={val}
                         onChange={(e) => handlePreviewChange(field.name, e.target.value)}
                       >
@@ -315,10 +660,42 @@ export function BankCreationFormView({
                           </option>
                         ))}
                       </select>
+                    ) : field.type === 'radio' ? (
+                      <div className="flex flex-wrap gap-2">
+                        {(field.options || []).map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => handlePreviewChange(field.name, opt)}
+                            className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors ${
+                              val === opt
+                                ? 'bg-[#0071E3] text-white'
+                                : 'bg-[#ECECEE] text-[#1D1D1F] hover:bg-[#E2E2E6]'
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
+                    ) : field.type === 'checkbox' ? (
+                      <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[#F5F5F7] cursor-pointer text-[13px] text-[#1D1D1F]">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(val)}
+                          onChange={(e) =>
+                            handlePreviewChange(field.name, e.target.checked ? 'Yes' : '')
+                          }
+                          className="accent-[#0071E3] w-4 h-4"
+                        />
+                        <span>
+                          {field.label}
+                          {field.required && <span className="text-[#D70015] ml-0.5">*</span>}
+                        </span>
+                      </label>
                     ) : field.type === 'textarea' ? (
                       <textarea
                         rows={2}
-                        className="input-field py-2 text-xs"
+                        className="w-full rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-3.5 py-2 text-[13px] text-[#1D1D1F]"
                         placeholder={field.placeholder || ''}
                         value={val}
                         onChange={(e) => handlePreviewChange(field.name, e.target.value)}
@@ -326,9 +703,23 @@ export function BankCreationFormView({
                     ) : (
                       <div className="relative">
                         <input
-                          type={field.type === 'date' ? 'date' : field.type === 'tel' ? 'tel' : 'text'}
+                          type={
+                            field.type === 'date'
+                              ? 'date'
+                              : field.type === 'tel'
+                              ? 'tel'
+                              : field.type === 'email'
+                              ? 'email'
+                              : field.type === 'number'
+                              ? 'number'
+                              : 'text'
+                          }
                           maxLength={isPin ? 6 : undefined}
-                          className="input-field py-2 text-xs"
+                          className={`w-full rounded-xl border px-3.5 py-2 text-[13px] text-[#1D1D1F] focus:outline-none ${
+                            patternInvalid
+                              ? 'bg-[#FFF5F5] border-red-300 focus:border-red-400'
+                              : 'bg-[#F5F5F7] border-transparent focus:bg-white focus:border-[#0071E3]'
+                          }`}
                           placeholder={field.placeholder || ''}
                           value={val}
                           onChange={(e) => handlePreviewChange(field.name, e.target.value)}
@@ -340,18 +731,23 @@ export function BankCreationFormView({
                         )}
                       </div>
                     )}
+                    {patternInvalid && (
+                      <p className="text-[11px] text-[#D70015]">
+                        {field.patternMessage || 'Value does not match required pattern'}
+                      </p>
+                    )}
                   </div>
                 )
               })
             )}
           </div>
 
-          <div className="pt-3 border-t border-[#E5E7EB] flex items-center justify-between text-[11px] text-[#64748B]">
+          <div className="pt-3 border-t border-black/[0.06] flex items-center justify-between text-[12px] text-[#6E6E73]">
             <span>Typing a 6-digit Pincode auto-fills State, District &amp; City.</span>
             <button
               type="button"
               onClick={() => setPreviewValues({})}
-              className="text-[#0071E3] font-semibold hover:underline"
+              className="text-[#0071E3] font-medium hover:underline"
             >
               Reset Preview
             </button>
@@ -625,70 +1021,109 @@ export function BankAccountCreationView({
     }
   }
 
+  const inputCls =
+    'w-full rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2.5 text-[13px] text-[#1D1D1F] placeholder-[#86868B] transition-colors'
+  const labelCls = 'block text-[12px] font-medium text-[#6E6E73] mb-1.5'
+
+  const kycChecks = [
+    {
+      label: 'Identity & Contact',
+      done: Boolean(form.customerName?.trim() && form.customerEmail?.trim() && form.customerPhone?.trim()),
+    },
+    {
+      label: 'PAN & Aadhaar',
+      done: Boolean(form.panNumber?.trim() && form.aadhaarNumber?.trim()),
+    },
+    {
+      label: 'Address & Pincode',
+      done: Boolean(form.address?.trim() && String(form.pincode || '').length === 6),
+    },
+    {
+      label: 'KYC Proof Documents',
+      done: Boolean(form.passportPhoto && form.panProof && form.aadhaarProof),
+    },
+  ]
+
   return (
-    <div className="panel p-6">
-      <form onSubmit={onSubmit} className="space-y-5">
+    <div className="w-full grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <div className="xl:col-span-8 bg-white rounded-[28px] p-6 sm:p-7 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/[0.06]">
+          <div>
+            <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
+              Customer Account Opening
+            </h2>
+            <p className="text-[12px] text-[#6E6E73] mt-0.5">
+              Create and activate a verified customer bank account directly
+            </p>
+          </div>
+          <span className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#007AFF]/10 text-[#007AFF]">
+            Instant Activation
+          </span>
+        </div>
+      <form onSubmit={onSubmit} className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="block section-label mb-1">Full Legal Name *</label>
+            <label className={labelCls}>Full Legal Name *</label>
             <input
               type="text"
               required
-              className="input-field"
+              placeholder="As per PAN / Aadhaar"
+              className={inputCls}
               value={form.customerName}
               onChange={(e) => setForm((p) => ({ ...p, customerName: e.target.value }))}
             />
           </div>
           <div>
-            <label className="block section-label mb-1">Customer Email *</label>
+            <label className={labelCls}>Customer Email *</label>
             <input
               type="email"
               required
-              className="input-field"
+              placeholder="customer@example.com"
+              className={inputCls}
               value={form.customerEmail}
               onChange={(e) => setForm((p) => ({ ...p, customerEmail: e.target.value }))}
             />
           </div>
           <div>
-            <label className="block section-label mb-1">
-              Mobile Number * <span className="text-[10px] font-normal text-[#64748B]">(linked to Aadhaar)</span>
+            <label className={labelCls}>
+              Mobile Number * <span className="text-[11px] font-normal text-[#86868B]">(linked to Aadhaar)</span>
             </label>
             <input
               type="tel"
               required
               placeholder="Active mobile number for e-KYC/OTPs"
-              className="input-field"
+              className={inputCls}
               value={form.customerPhone}
               onChange={(e) => setForm((p) => ({ ...p, customerPhone: e.target.value }))}
             />
           </div>
 
           <div>
-            <label className="block section-label mb-1">PAN Card *</label>
+            <label className={labelCls}>PAN Card *</label>
             <input
               type="text"
               required
               placeholder="ABCDE1234F"
-              className="input-field uppercase"
+              className={`${inputCls} uppercase`}
               value={form.panNumber}
               onChange={(e) => setForm((p) => ({ ...p, panNumber: e.target.value.toUpperCase() }))}
             />
           </div>
           <div>
-            <label className="block section-label mb-1">Aadhaar Number *</label>
+            <label className={labelCls}>Aadhaar Number *</label>
             <input
               type="text"
               required
               placeholder="XXXX-XXXX-XXXX"
-              className="input-field"
+              className={inputCls}
               value={form.aadhaarNumber}
               onChange={(e) => setForm((p) => ({ ...p, aadhaarNumber: e.target.value }))}
             />
           </div>
           <div>
-            <label className="block section-label mb-1">Account Type</label>
+            <label className={labelCls}>Account Type</label>
             <select
-              className="input-field"
+              className={inputCls}
               value={form.accountType}
               onChange={(e) => setForm((p) => ({ ...p, accountType: e.target.value }))}
             >
@@ -698,72 +1133,79 @@ export function BankAccountCreationView({
           </div>
 
           <div className="md:col-span-2">
-            <label className="block section-label mb-1">Residential Address *</label>
+            <label className={labelCls}>Residential Address *</label>
             <input
               type="text"
               required
               placeholder="Door No, Street, Locality"
-              className="input-field"
+              className={inputCls}
               value={form.address}
               onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
             />
           </div>
           <div>
-            <label className="block section-label mb-1">
-              Pincode * {lookingUpPin && <span className="text-[10px] text-[#0071E3]">(Detecting...)</span>}
-            </label>
-            <input
-              type="text"
-              required
-              maxLength={6}
-              placeholder="6-digit Pincode"
-              className="input-field"
-              value={form.pincode}
-              onChange={(e) => handlePincodeChange(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className="block section-label mb-1">State (Auto-detected)</label>
-            <input
-              type="text"
-              className="input-field bg-[#F8FAFC]"
-              value={form.state}
-              onChange={(e) => setForm((p) => ({ ...p, state: e.target.value }))}
-            />
-          </div>
-          <div>
-            <label className="block section-label mb-1">District (Auto-detected)</label>
-            <input
-              type="text"
-              className="input-field bg-[#F8FAFC]"
-              value={form.district}
-              onChange={(e) => setForm((p) => ({ ...p, district: e.target.value }))}
-            />
-          </div>
-          <div>
-            <label className="block section-label mb-1">City (Auto-detected)</label>
-            <input
-              type="text"
-              className="input-field bg-[#F8FAFC]"
-              value={form.city}
-              onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
-            />
-          </div>
-
-          <div>
-            <label className="block section-label mb-1">Initial Deposit (₹)</label>
+            <label className={labelCls}>Initial Deposit (₹)</label>
             <input
               type="number"
               min="0"
-              className="input-field"
+              className={`${inputCls} tabular-nums`}
               value={form.initialDepositInr}
               onChange={(e) => setForm((p) => ({ ...p, initialDepositInr: e.target.value }))}
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          <div>
+            <label className={labelCls}>
+              Pincode * {lookingUpPin && <span className="text-[11px] text-[#0071E3]">(Detecting...)</span>}
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={6}
+              placeholder="6-digit Pincode"
+              className={`${inputCls} tabular-nums`}
+              value={form.pincode}
+              onChange={(e) => handlePincodeChange(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>State (Auto-detected)</label>
+            <input
+              type="text"
+              readOnly
+              placeholder="State"
+              className={`${inputCls} bg-[#F5F5F7]/70 text-[#6E6E73] cursor-not-allowed`}
+              value={form.state}
+              onChange={(e) => setForm((p) => ({ ...p, state: e.target.value }))}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>District (Auto-detected)</label>
+            <input
+              type="text"
+              readOnly
+              placeholder="District"
+              className={`${inputCls} bg-[#F5F5F7]/70 text-[#6E6E73] cursor-not-allowed`}
+              value={form.district}
+              onChange={(e) => setForm((p) => ({ ...p, district: e.target.value }))}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>City (Auto-detected)</label>
+            <input
+              type="text"
+              readOnly
+              placeholder="City"
+              className={`${inputCls} bg-[#F5F5F7]/70 text-[#6E6E73] cursor-not-allowed`}
+              value={form.city}
+              onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
           <DocumentUploadField
             label="Passport Photo (PDF / Image)"
             value={form.passportPhoto}
@@ -781,13 +1223,90 @@ export function BankAccountCreationView({
           />
         </div>
 
-        <div className="pt-2 flex justify-end">
-          <button type="submit" disabled={creating} className="btn-primary py-2.5 px-6">
-            {creating ? <Spinner size={15} color="white" /> : <Send size={15} />}
+        <div className="pt-5 border-t border-black/[0.06] flex justify-end">
+          <button
+            type="submit"
+            disabled={creating}
+            className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-[13px] font-medium py-2.5 px-6 inline-flex items-center gap-2 shadow-sm transition-colors"
+          >
+            {creating ? <Spinner size={15} color="white" /> : <ArrowUp size={15} strokeWidth={2.5} />}
             <span>Create Customer Account</span>
           </button>
         </div>
       </form>
+      </div>
+
+      {/* Right Column: Live Account Summary & KYC Checklist */}
+      <div className="xl:col-span-4 space-y-5">
+        <div className="bg-white rounded-[28px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
+              Account Summary
+            </h3>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#ECECEE] text-[#1D1D1F]">
+              {form.accountType || 'Savings Account'}
+            </span>
+          </div>
+
+          <div className="rounded-2xl bg-[#F5F5F7] divide-y divide-black/[0.06] overflow-hidden text-[13px]">
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <span className="text-[#6E6E73]">Account Holder</span>
+              <span className="font-semibold text-[#1D1D1F] truncate">
+                {form.customerName?.trim() || '—'}
+              </span>
+            </div>
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <span className="text-[#6E6E73]">Email</span>
+              <span className="font-medium text-[#007AFF] truncate">
+                {form.customerEmail?.trim() || '—'}
+              </span>
+            </div>
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <span className="text-[#6E6E73]">Location</span>
+              <span className="font-medium text-[#1D1D1F] truncate">
+                {[form.city, form.state].filter(Boolean).join(', ') || '—'}
+              </span>
+            </div>
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <span className="text-[#6E6E73]">Opening Deposit</span>
+              <span className="font-semibold text-[#1D7F3C] tabular-nums">
+                ₹{Number(form.initialDepositInr || 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-[28px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-3.5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
+              KYC Readiness
+            </h3>
+            <span className="text-[12px] font-medium text-[#6E6E73] tabular-nums">
+              {kycChecks.filter((c) => c.done).length}/{kycChecks.length}
+            </span>
+          </div>
+          <div className="space-y-2">
+            {kycChecks.map((item) => (
+              <div
+                key={item.label}
+                className="px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] flex items-center justify-between gap-3 text-[13px]"
+              >
+                <span className="text-[#1D1D1F] font-medium">{item.label}</span>
+                <span
+                  className={`inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full ${
+                    item.done
+                      ? 'bg-[#34C759]/12 text-[#1D7F3C]'
+                      : 'bg-white text-[#86868B]'
+                  }`}
+                >
+                  <CheckCircle2 size={12} />
+                  {item.done ? 'Ready' : 'Pending'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

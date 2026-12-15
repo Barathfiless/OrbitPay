@@ -779,7 +779,13 @@ export default function AdminDashboard() {
         </aside>
 
         {/* MAIN CONTENT AREA (REDUCED GAP FROM SIDEBAR) */}
-        <main className="flex-1 min-w-0 px-3 sm:px-5 py-6 w-full space-y-5">
+        <main
+          className={
+            activeNav === 'mail'
+              ? 'flex-1 min-w-0 p-0 w-full'
+              : 'flex-1 min-w-0 px-3 sm:px-5 py-6 w-full space-y-5'
+          }
+        >
           {['home', 'settings'].includes(activeNav) && (
             <div className="pb-1">
               <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#111827]">

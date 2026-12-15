@@ -319,158 +319,245 @@ function AppleSelectField({ label, required, options, value, onChange }) {
   )
 }
 
+function matchesFieldPattern(pattern, value) {
+  if (!pattern || !value) return true
+  try {
+    return new RegExp(pattern).test(String(value))
+  } catch {
+    return true
+  }
+}
+
 function renderBankFormFields(bank, formValues, setFormValues) {
-  return (bank?.formSchema || []).map((field) => {
-    if (field.type === 'document' || field.type === 'file') {
-      return (
-        <DocumentUploadField
-          key={field.name}
-          label={field.label}
-          required={field.required}
-          value={formValues[field.name] || ''}
-          onChange={(val) =>
-            setFormValues((prev) => ({ ...prev, [field.name]: val }))
-          }
-          helperText={field.placeholder || 'Upload PDF or Image (PNG/JPG, max 2 MB)'}
-        />
-      )
-    }
-    if (field.type === 'photo') {
-      return (
-        <PhotoUploadField
-          key={field.name}
-          label={`${field.label}${field.required ? ' *' : ''}`}
-          value={formValues[field.name] || ''}
-          onChange={(val) =>
-            setFormValues((prev) => ({ ...prev, [field.name]: val }))
-          }
-          hint="Upload or capture customer photo"
-        />
-      )
-    }
-    if (field.type === 'select' && field.options?.length) {
-      return (
-        <AppleSelectField
-          key={field.name}
-          label={field.label}
-          required={field.required}
-          options={field.options}
-          value={formValues[field.name] || ''}
-          onChange={(val) =>
-            setFormValues((prev) => ({ ...prev, [field.name]: val }))
-          }
-        />
-      )
-    }
-    if (field.type === 'textarea') {
-      return (
-        <div key={field.name}>
-          <label className="text-xs font-medium text-[#6E6E73] block mb-1.5">
-            {field.label}
-            {field.required ? ' *' : ''}
-          </label>
-          <textarea
-            rows={3}
-            className="w-full rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2.5 text-sm text-[#1D1D1F] transition-colors"
-            placeholder={field.placeholder || ''}
-            value={formValues[field.name] || ''}
-            onChange={(e) =>
-              setFormValues((prev) => ({ ...prev, [field.name]: e.target.value }))
-            }
-          />
-        </div>
-      )
-    }
-    const isAutoGeoField = ['state', 'district', 'city', 'taluk'].includes(
-      String(field.name || '').toLowerCase()
-    )
-    const isPan = field.name === 'pan_number'
-    const isAadhaar = field.name === 'aadhaar_number'
-    const isMobile = field.name === 'mobile_number' || field.type === 'tel'
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {(bank?.formSchema || []).map((field, idx) => {
+        const colClass = field.width === 'half' ? 'md:col-span-1' : 'md:col-span-2'
+        const fieldKey = `${field.name}-${idx}`
 
-    // Per-field inline hint shown below the input
-    let fieldHint = null
-    const currentVal = formValues[field.name] || ''
-    if (isPan && currentVal && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(currentVal)) {
-      fieldHint = 'Must be 10 characters: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)'
-    }
-    if (isAadhaar) {
-      const digits = currentVal.replace(/-/g, '')
-      if (currentVal && digits.length !== 12) {
-        fieldHint = 'Must be 12 digits in format XXXX-XXXX-XXXX'
-      }
-    }
-    if (isMobile && currentVal && !/^[6-9][0-9]{9}$/.test(currentVal)) {
-      fieldHint = 'Must be 10 digits starting with 6, 7, 8, or 9'
-    }
-
-    return (
-      <div key={field.name}>
-        <label className="text-xs font-medium text-[#6E6E73] block mb-1.5">
-          {field.label}
-          {field.required ? ' *' : ''}
-        </label>
-        <input
-          type={field.type === 'date' ? 'date' : 'text'}
-          readOnly={isAutoGeoField}
-          disabled={isAutoGeoField}
-          maxLength={isPan ? 10 : isAadhaar ? 14 : isMobile ? 10 : undefined}
-          className={`w-full rounded-xl border px-4 py-2.5 text-sm transition-colors ${
-            isAutoGeoField
-              ? 'bg-[#F5F5F7]/75 text-[#6E6E73] cursor-not-allowed border-transparent'
-              : fieldHint
-              ? 'bg-[#FFF5F5] border-red-300 text-[#1D1D1F] focus:outline-none focus:border-red-400'
-              : 'bg-[#F5F5F7] text-[#1D1D1F] focus:bg-white focus:border-[#0071E3] focus:outline-none border-transparent'
-          }`}
-          placeholder={isAutoGeoField ? field.label : field.placeholder || ''}
-          value={formValues[field.name] || ''}
-          onChange={async (e) => {
-            if (isAutoGeoField) return
-            let val = e.target.value
-
-            if (isPan) {
-              // Allow only alphanumeric, uppercase, max 10 chars
-              val = val.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10)
-            } else if (isAadhaar) {
-              // Strip non-digits, then format as XXXX-XXXX-XXXX
-              const digits = val.replace(/[^0-9]/g, '').slice(0, 12)
-              if (digits.length <= 4) {
-                val = digits
-              } else if (digits.length <= 8) {
-                val = `${digits.slice(0, 4)}-${digits.slice(4)}`
-              } else {
-                val = `${digits.slice(0, 4)}-${digits.slice(4, 8)}-${digits.slice(8)}`
-              }
-            } else if (isMobile) {
-              // Allow only digits, max 10
-              val = val.replace(/[^0-9]/g, '').slice(0, 10)
-            }
-
-            setFormValues((prev) => ({ ...prev, [field.name]: val }))
-
-            if (field.name.toLowerCase().includes('pincode')) {
-              const pin = val.replace(/[^0-9]/g, '')
-              if (pin.length === 6) {
-                const geo = await lookupIndianPincode(pin)
-                if (geo) {
-                  setFormValues((prev) => ({
-                    ...prev,
-                    [field.name]: pin,
-                    state: geo.state,
-                    district: geo.district,
-                    city: geo.city,
-                  }))
+        if (field.type === 'section') {
+          return (
+            <div key={fieldKey} className="md:col-span-2 pt-2 pb-1.5 border-b border-black/[0.06]">
+              <p className="text-[15px] font-semibold text-[#1D1D1F]">{field.label}</p>
+              {field.placeholder && (
+                <p className="text-xs text-[#6E6E73] mt-0.5">{field.placeholder}</p>
+              )}
+            </div>
+          )
+        }
+        if (field.type === 'document' || field.type === 'file') {
+          return (
+            <div key={fieldKey} className={colClass}>
+              <DocumentUploadField
+                label={field.label}
+                required={field.required}
+                value={formValues[field.name] || ''}
+                onChange={(val) =>
+                  setFormValues((prev) => ({ ...prev, [field.name]: val }))
                 }
+                helperText={field.placeholder || 'Upload PDF or Image (PNG/JPG, max 2 MB)'}
+              />
+            </div>
+          )
+        }
+        if (field.type === 'photo') {
+          return (
+            <div key={fieldKey} className={colClass}>
+              <PhotoUploadField
+                label={`${field.label}${field.required ? ' *' : ''}`}
+                value={formValues[field.name] || ''}
+                onChange={(val) =>
+                  setFormValues((prev) => ({ ...prev, [field.name]: val }))
+                }
+                hint="Upload or capture customer photo"
+              />
+            </div>
+          )
+        }
+        if (field.type === 'select' && field.options?.length) {
+          return (
+            <div key={fieldKey} className={colClass}>
+              <AppleSelectField
+                label={field.label}
+                required={field.required}
+                options={field.options}
+                value={formValues[field.name] || ''}
+                onChange={(val) =>
+                  setFormValues((prev) => ({ ...prev, [field.name]: val }))
+                }
+              />
+            </div>
+          )
+        }
+        if (field.type === 'radio' && field.options?.length) {
+          const val = formValues[field.name] || ''
+          return (
+            <div key={fieldKey} className={colClass}>
+              <label className="text-xs font-medium text-[#6E6E73] block mb-2">
+                {field.label}
+                {field.required ? ' *' : ''}
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {field.options.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() =>
+                      setFormValues((prev) => ({ ...prev, [field.name]: opt }))
+                    }
+                    className={`px-4 py-2 rounded-full text-xs font-medium transition-colors ${
+                      val === opt
+                        ? 'bg-[#0071E3] text-white'
+                        : 'bg-[#ECECEE] text-[#1D1D1F] hover:bg-[#E2E2E6]'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+        }
+        if (field.type === 'checkbox') {
+          return (
+            <div key={fieldKey} className={colClass}>
+              <label className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F5F5F7] cursor-pointer text-sm text-[#1D1D1F]">
+                <input
+                  type="checkbox"
+                  checked={Boolean(formValues[field.name])}
+                  onChange={(e) =>
+                    setFormValues((prev) => ({
+                      ...prev,
+                      [field.name]: e.target.checked ? 'Yes' : '',
+                    }))
+                  }
+                  className="accent-[#0071E3] w-4 h-4"
+                />
+                <span>
+                  {field.label}
+                  {field.required ? ' *' : ''}
+                </span>
+              </label>
+            </div>
+          )
+        }
+        if (field.type === 'textarea') {
+          return (
+            <div key={fieldKey} className={colClass}>
+              <label className="text-xs font-medium text-[#6E6E73] block mb-1.5">
+                {field.label}
+                {field.required ? ' *' : ''}
+              </label>
+              <textarea
+                rows={3}
+                className="w-full rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2.5 text-sm text-[#1D1D1F] transition-colors"
+                placeholder={field.placeholder || ''}
+                value={formValues[field.name] || ''}
+                onChange={(e) =>
+                  setFormValues((prev) => ({ ...prev, [field.name]: e.target.value }))
+                }
+              />
+            </div>
+          )
+        }
+        const isAutoGeoField = ['state', 'district', 'city', 'taluk'].includes(
+          String(field.name || '').toLowerCase()
+        )
+        const isPan = field.name === 'pan_number'
+        const isAadhaar = field.name === 'aadhaar_number'
+        const isMobile = field.name === 'mobile_number' || field.type === 'tel'
+
+        // Per-field inline hint shown below the input
+        let fieldHint = null
+        const currentVal = formValues[field.name] || ''
+        if (isPan && currentVal && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(currentVal)) {
+          fieldHint = 'Must be 10 characters: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)'
+        } else if (isAadhaar) {
+          const digits = currentVal.replace(/-/g, '')
+          if (currentVal && digits.length !== 12) {
+            fieldHint = 'Must be 12 digits in format XXXX-XXXX-XXXX'
+          }
+        } else if (isMobile && currentVal && !/^[6-9][0-9]{9}$/.test(currentVal)) {
+          fieldHint = 'Must be 10 digits starting with 6, 7, 8, or 9'
+        } else if (field.pattern && currentVal && !matchesFieldPattern(field.pattern, currentVal)) {
+          fieldHint = field.patternMessage || 'Value does not match required format'
+        }
+
+        return (
+          <div key={fieldKey} className={colClass}>
+            <label className="text-xs font-medium text-[#6E6E73] block mb-1.5">
+              {field.label}
+              {field.required ? ' *' : ''}
+            </label>
+            <input
+              type={
+                field.type === 'date'
+                  ? 'date'
+                  : field.type === 'email'
+                  ? 'email'
+                  : field.type === 'number'
+                  ? 'number'
+                  : 'text'
               }
-            }
-          }}
-        />
-        {fieldHint && (
-          <p className="text-[11px] text-red-500 mt-1 ml-1">{fieldHint}</p>
-        )}
-      </div>
-    )
-  })
+              readOnly={isAutoGeoField}
+              disabled={isAutoGeoField}
+              maxLength={isPan ? 10 : isAadhaar ? 14 : isMobile ? 10 : undefined}
+              className={`w-full rounded-xl border px-4 py-2.5 text-sm transition-colors ${
+                isAutoGeoField
+                  ? 'bg-[#F5F5F7]/75 text-[#6E6E73] cursor-not-allowed border-transparent'
+                  : fieldHint
+                  ? 'bg-[#FFF5F5] border-red-300 text-[#1D1D1F] focus:outline-none focus:border-red-400'
+                  : 'bg-[#F5F5F7] text-[#1D1D1F] focus:bg-white focus:border-[#0071E3] focus:outline-none border-transparent'
+              }`}
+              placeholder={isAutoGeoField ? field.label : field.placeholder || ''}
+              value={formValues[field.name] || ''}
+              onChange={async (e) => {
+                if (isAutoGeoField) return
+                let val = e.target.value
+
+                if (isPan) {
+                  val = val.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10)
+                } else if (isAadhaar) {
+                  const digits = val.replace(/[^0-9]/g, '').slice(0, 12)
+                  if (digits.length <= 4) {
+                    val = digits
+                  } else if (digits.length <= 8) {
+                    val = `${digits.slice(0, 4)}-${digits.slice(4)}`
+                  } else {
+                    val = `${digits.slice(0, 4)}-${digits.slice(4, 8)}-${digits.slice(8)}`
+                  }
+                } else if (isMobile) {
+                  val = val.replace(/[^0-9]/g, '').slice(0, 10)
+                }
+
+                setFormValues((prev) => ({ ...prev, [field.name]: val }))
+
+                if (field.name.toLowerCase().includes('pincode')) {
+                  const pin = val.replace(/[^0-9]/g, '')
+                  if (pin.length === 6) {
+                    const geo = await lookupIndianPincode(pin)
+                    if (geo) {
+                      setFormValues((prev) => ({
+                        ...prev,
+                        [field.name]: pin,
+                        state: geo.state,
+                        district: geo.district,
+                        city: geo.city,
+                        taluk: geo.taluk || geo.city,
+                      }))
+                    }
+                  }
+                }
+              }}
+            />
+            {fieldHint && (
+              <p className="text-[11px] text-red-500 mt-1 ml-1">{fieldHint}</p>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 export default function CustomerDashboard() {
@@ -586,6 +673,7 @@ export default function CustomerDashboard() {
     e.preventDefault()
     if (!selectedBank) return
     for (const field of selectedBank.formSchema || []) {
+      if (field.type === 'section') continue
       if (field.required && !String(formValues[field.name] || '').trim()) {
         toast.error(`Please provide ${field.label}`)
         return
@@ -609,6 +697,13 @@ export default function CustomerDashboard() {
       if (field.name === 'mobile_number' && formValues.mobile_number) {
         if (!/^[6-9][0-9]{9}$/.test(formValues.mobile_number)) {
           toast.error('Mobile number must be 10 digits and start with 6, 7, 8, or 9')
+          return
+        }
+      }
+      // Custom Regex Pattern from Bank Form Builder
+      if (field.pattern && formValues[field.name]) {
+        if (!matchesFieldPattern(field.pattern, formValues[field.name])) {
+          toast.error(field.patternMessage || `${field.label} does not match required format`)
           return
         }
       }

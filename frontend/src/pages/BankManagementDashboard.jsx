@@ -19,6 +19,8 @@ import {
   Lock,
   MapPin,
   LogOut,
+  FileText,
+  ClipboardCheck,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '../store/authStore.jsx'
@@ -793,7 +795,13 @@ export default function BankManagementDashboard() {
           </aside>
 
           {/* Main Content Area (No Page Headings) */}
-          <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+          <main
+            className={
+              activeNav === 'mail'
+                ? 'flex-1 min-w-0 p-0'
+                : 'flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 space-y-5'
+            }
+          >
             {bank.status === 'PENDING_APPROVAL' && (
               <div className="bg-white rounded-[24px] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.05] flex items-center gap-4">
                 <div className="w-10 h-10 rounded-full bg-[#ECECEE] flex items-center justify-center flex-shrink-0">
@@ -812,100 +820,278 @@ export default function BankManagementDashboard() {
               </div>
             )}
 
-            {/* 1. HOME */}
+            {/* 1. HOME (IOS / APPLE WIDGET LAYOUT) */}
             {activeNav === 'home' && (
-              <div className="space-y-6">
+              <div className="w-full space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                   {[
-                    { label: 'Total Applications', value: analytics.total, color: 'text-[#111827]' },
-                    { label: 'Pending Approval', value: analytics.pending, color: 'text-[#D97706]' },
-                    { label: 'Created Accounts', value: analytics.approved, color: 'text-[#059669]' },
-                    { label: 'Published Virtual Cards', value: virtualCards.length, color: 'text-[#0071E3]' },
+                    { label: 'Total Applications', value: analytics.total, color: 'text-[#1D1D1F]' },
+                    { label: 'Pending Approval', value: analytics.pending, color: 'text-[#B25000]' },
+                    { label: 'Created Accounts', value: analytics.approved, color: 'text-[#1D7F3C]' },
+                    { label: 'Published Virtual Cards', value: virtualCards.length, color: 'text-[#007AFF]' },
                   ].map((kpi) => (
-                    <div key={kpi.label} className="panel p-5">
-                      <p className="section-label">{kpi.label}</p>
-                      <p className={`text-3xl font-semibold tabular-nums mt-2 ${kpi.color}`}>
+                    <div
+                      key={kpi.label}
+                      className="bg-white rounded-[24px] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04]"
+                    >
+                      <p className="text-[12px] font-medium text-[#6E6E73]">{kpi.label}</p>
+                      <p className={`text-[32px] font-semibold tracking-[-0.02em] tabular-nums mt-2 ${kpi.color}`}>
                         {kpi.value}
                       </p>
                     </div>
                   ))}
                 </div>
 
-                <div className="panel p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  <div className="lg:col-span-7 space-y-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-3 min-w-0">
-                        {bank.bankLogo && (
-                          <img
-                            src={bank.bankLogo}
-                            alt={`${bank.bankName} Logo`}
-                            className="w-11 h-11 rounded-full object-cover shadow-sm border border-black/[0.08] flex-shrink-0"
-                          />
-                        )}
-                        <h2 className="text-lg font-semibold text-[#111827] truncate">
-                          Institution Details
-                        </h2>
-                      </div>
-                      <StatusTag status={bank.status} />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                      <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
-                        <p className="section-label">Organization Email</p>
-                        <p className="font-medium text-[#111827] mt-1">{bank.organizationEmail}</p>
-                      </div>
-                      <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
-                        <p className="section-label">Registered Address</p>
-                        <p className="font-medium text-[#111827] mt-1">{bank.address}</p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-3 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setActiveNav('settings')}
-                        className="btn-secondary"
-                      >
-                        Update Details & Image →
-                      </button>
-                      {isApproved && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveNav('account-creation')}
-                          className="btn-teal"
-                        >
-                          Create Customer Account →
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="lg:col-span-5 space-y-4">
-                    <div>
-                      <p className="section-label mb-2">Location Image Proof</p>
-                      {bank.locationImageProof ? (
-                        <img
-                          src={bank.locationImageProof}
-                          alt={bank.bankName}
-                          className="w-full h-44 object-cover rounded-xl border border-[#E5E7EB]"
-                        />
-                      ) : (
-                        <div className="h-44 rounded-xl border border-dashed border-[#D1D5DB] flex items-center justify-center text-sm text-[#9CA3AF]">
-                          No location image uploaded
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex flex-col items-center">
-                      <p className="section-label mb-3 self-start">Bank Logo</p>
+                <div className="bg-white rounded-[28px] p-6 sm:p-7 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-5">
+                  <div className="flex items-center justify-between gap-3 pb-4 border-b border-black/[0.06]">
+                    <div className="flex items-center gap-3 min-w-0">
                       {bank.bankLogo ? (
                         <img
                           src={bank.bankLogo}
                           alt={`${bank.bankName} Logo`}
-                          className="w-28 h-28 rounded-full object-cover shadow-sm border border-black/[0.08]"
+                          className="w-11 h-11 rounded-full object-cover shadow-sm border border-black/[0.08] flex-shrink-0"
                         />
                       ) : (
-                        <div className="w-28 h-28 rounded-full border border-dashed border-[#D1D5DB] flex items-center justify-center text-xs text-[#9CA3AF]">
-                          No Logo
+                        <div className="w-11 h-11 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#86868B] flex-shrink-0">
+                          <Landmark size={18} />
                         </div>
                       )}
+                      <div className="min-w-0">
+                        <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#1D1D1F] truncate">
+                          Institution Details
+                        </h2>
+                        <p className="text-[12px] text-[#6E6E73] truncate">
+                          {bank.bankName}
+                        </p>
+                      </div>
                     </div>
+                    <StatusTag status={bank.status} />
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                    <div className="lg:col-span-7 flex flex-col justify-between gap-5">
+                      <div className="rounded-2xl bg-[#F5F5F7] divide-y divide-black/[0.06] overflow-hidden">
+                        <div className="px-4 py-3.5 flex items-center justify-between gap-4 text-[13px]">
+                          <span className="text-[#6E6E73]">Organization Name</span>
+                          <span className="font-semibold text-[#1D1D1F] text-right">
+                            {bank.bankName || '—'}
+                          </span>
+                        </div>
+                        <div className="px-4 py-3.5 flex items-center justify-between gap-4 text-[13px]">
+                          <span className="text-[#6E6E73]">Organization Email</span>
+                          <span className="font-medium text-[#007AFF] text-right">
+                            {bank.organizationEmail || '—'}
+                          </span>
+                        </div>
+                        <div className="px-4 py-3.5 space-y-1 text-[13px]">
+                          <p className="text-[#6E6E73]">Registered Address</p>
+                          <p className="font-medium text-[#1D1D1F] leading-relaxed">
+                            {bank.address || '—'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setActiveNav('settings')}
+                          className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E6] text-[#1D1D1F] text-[13px] font-medium px-5 py-2.5 inline-flex items-center gap-1.5 transition-colors"
+                        >
+                          <span>Update Details &amp; Image</span>
+                          <span aria-hidden="true">→</span>
+                        </button>
+                        {isApproved && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveNav('account-creation')}
+                            className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-[13px] font-medium px-5 py-2.5 inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                          >
+                            <span>Create Customer Account</span>
+                            <span aria-hidden="true">→</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="lg:col-span-5 flex flex-col justify-between gap-4">
+                      <div>
+                        <p className="text-[12px] font-medium text-[#6E6E73] mb-2">
+                          Location Image Proof
+                        </p>
+                        {bank.locationImageProof ? (
+                          <img
+                            src={bank.locationImageProof}
+                            alt={bank.bankName}
+                            className="w-full h-44 object-cover rounded-2xl border border-black/[0.06]"
+                          />
+                        ) : (
+                          <div className="h-44 rounded-2xl border border-dashed border-black/15 bg-[#F5F5F7]/60 flex items-center justify-center text-[12px] text-[#86868B]">
+                            No location image uploaded
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="rounded-2xl bg-[#F5F5F7] px-4 py-3 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-[12px] font-medium text-[#1D1D1F]">Bank Logo</p>
+                          <p className="text-[11px] text-[#6E6E73]">
+                            {bank.bankLogo ? 'Active institution badge' : 'Upload in Settings'}
+                          </p>
+                        </div>
+                        {bank.bankLogo ? (
+                          <img
+                            src={bank.bankLogo}
+                            alt={`${bank.bankName} Logo`}
+                            className="w-12 h-12 rounded-full object-cover shadow-sm border border-black/[0.08] flex-shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-full border border-dashed border-black/15 bg-white flex items-center justify-center text-[10px] text-[#86868B] flex-shrink-0">
+                            No Logo
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bottom Row: Quick Workspace Actions + Recent Account Applications */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                  <div className="lg:col-span-5 bg-white rounded-[28px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex flex-col justify-between gap-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
+                        Quick Actions
+                      </h3>
+                      <span className="text-[12px] text-[#86868B]">Workspace</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      {[
+                        {
+                          id: 'creation-form',
+                          label: 'Creation Form',
+                          meta: `${fields.length} fields`,
+                          icon: FileText,
+                        },
+                        {
+                          id: 'request-approval',
+                          label: 'Request Approval',
+                          meta: `${analytics.pending} pending`,
+                          icon: ClipboardCheck,
+                        },
+                        {
+                          id: 'account-creation',
+                          label: 'Account Creation',
+                          meta: 'Manual KYC',
+                          icon: UserPlus,
+                        },
+                        {
+                          id: 'customers-details',
+                          label: 'Customer Details',
+                          meta: `${analytics.approved} active`,
+                          icon: Users,
+                        },
+                        {
+                          id: 'virtual-cards',
+                          label: 'Virtual Cards',
+                          meta: `${virtualCards.length} issued`,
+                          icon: CreditCard,
+                        },
+                        {
+                          id: 'mail',
+                          label: 'Mails',
+                          meta: `${mailUnreadCount} unread`,
+                          icon: Mail,
+                        },
+                      ].map((item) => {
+                        const ItemIcon = item.icon
+                        const locked = !isApproved && !['home', 'mail', 'settings'].includes(item.id)
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            disabled={locked}
+                            onClick={() => setActiveNav(item.id)}
+                            className="text-left p-3.5 rounded-2xl bg-[#F5F5F7] hover:bg-[#ECECEE] disabled:opacity-50 disabled:cursor-not-allowed transition-colors space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="w-8 h-8 rounded-full bg-white text-[#007AFF] flex items-center justify-center shadow-sm">
+                                <ItemIcon size={15} />
+                              </span>
+                              <span className="text-[11px] font-medium text-[#6E6E73] tabular-nums">
+                                {item.meta}
+                              </span>
+                            </div>
+                            <p className="text-[13px] font-semibold text-[#1D1D1F] truncate">
+                              {item.label}
+                            </p>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-7 bg-white rounded-[28px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] flex flex-col justify-between gap-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
+                          Recent Account Applications
+                        </h3>
+                        <p className="text-[12px] text-[#6E6E73] mt-0.5">
+                          Latest customer onboarding requests and issued accounts
+                        </p>
+                      </div>
+                      {isApproved && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveNav('request-approval')}
+                          className="text-[12px] font-medium text-[#007AFF] hover:underline"
+                        >
+                          View All →
+                        </button>
+                      )}
+                    </div>
+
+                    {requests.length === 0 ? (
+                      <div className="flex-1 rounded-2xl bg-[#F5F5F7] p-8 flex flex-col items-center justify-center text-center space-y-2">
+                        <Users size={24} className="text-[#86868B]" />
+                        <p className="text-[14px] font-semibold text-[#1D1D1F]">
+                          No account applications yet
+                        </p>
+                        <p className="text-[12px] text-[#6E6E73] max-w-sm">
+                          Customer requests submitted through your Creation Form or manual accounts will appear here.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl bg-[#F5F5F7] divide-y divide-black/[0.06] overflow-hidden">
+                        {requests.slice(0, 5).map((req) => (
+                          <div
+                            key={req.id}
+                            className="px-4 py-3 flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[13px] font-semibold text-[#1D1D1F] truncate">
+                                {req.customerName}
+                              </p>
+                              <p className="text-[11px] text-[#6E6E73] truncate tabular-nums">
+                                {req.accountNumber ? `A/C: ${req.accountNumber} • ` : ''}
+                                {req.customerEmail}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2.5 flex-shrink-0">
+                              <StatusTag status={req.status} />
+                              {isApproved && (
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveNav('request-approval')}
+                                  className="px-3 py-1 rounded-full bg-white hover:bg-[#ECECEE] text-[11px] font-medium text-[#1D1D1F] shadow-sm transition-colors"
+                                >
+                                  Review
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1004,7 +1190,7 @@ export default function BankManagementDashboard() {
 
             {/* 9. SETTINGS (APPLE GROUPED LIST) */}
             {activeNav === 'settings' && (
-              <div className="space-y-7 max-w-5xl">
+              <div className="mx-auto space-y-7 max-w-5xl">
                 {/* Group 1: Large Bank Logo (Left) + Institution Summary List (Right) */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between px-1">
@@ -1181,7 +1367,7 @@ export default function BankManagementDashboard() {
                             )}
                           </div>
                           <div className="flex flex-col items-center">
-                            <p className="text-xs font-semibold text-[#6E6E73] mb-2 self-start">Bank Logo</p>
+                            <p className="text-xs font-semibold text-[#6E6E73] mb-2 text-center">Bank Logo</p>
                             {bankLogo ? (
                               <img
                                 src={bankLogo}
