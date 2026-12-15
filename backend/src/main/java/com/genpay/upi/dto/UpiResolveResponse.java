@@ -6,6 +6,7 @@ public record UpiResolveResponse(
         String email,
         String paymentId,
         String upiId,
-        String bankName
+        String bankName,
+        String avatarUrl
 ) {
 }

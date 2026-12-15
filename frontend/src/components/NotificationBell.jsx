@@ -246,22 +246,22 @@ export default function NotificationBell({ appleLight = false }) {
         <div
           role="dialog"
           aria-label="Portal Notifications"
-          className="absolute right-0 mt-3 w-[340px] sm:w-[410px] rounded-[18px] bg-white/95 backdrop-blur-xl text-[#1d1d1f] border border-black/[0.08] shadow-[0_12px_40px_rgba(0,0,0,0.12)] z-50 overflow-hidden"
+          className="absolute right-0 mt-3 w-[340px] sm:w-[400px] rounded-[24px] bg-white/90 backdrop-blur-2xl text-[#1D1D1F] border border-black/[0.08] shadow-[0_20px_50px_rgba(0,0,0,0.14)] z-50 overflow-hidden"
         >
           {/* Header */}
-          <div className="px-4 py-3.5 bg-[#f5f5f7] border-b border-black/[0.08] flex items-center justify-between gap-2">
+          <div className="px-5 py-4 bg-white/60 border-b border-black/[0.06] flex items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-semibold text-[#111827]">
+                <h3 className="text-[15px] font-bold tracking-tight text-[#1D1D1F]">
                   Notifications
                 </h3>
                 {unreadCount > 0 && (
-                  <span className="rounded-full bg-[#0071E3] text-white text-xs font-semibold px-2 py-0.5 leading-none">
+                  <span className="rounded-full bg-[#0071E3] text-white text-[11px] font-semibold px-2 py-0.5 leading-none">
                     {unreadCount} new
                   </span>
                 )}
               </div>
-              <p className="text-xs text-[#6B7280] mt-0.5">{roleSubtitle}</p>
+              <p className="text-xs text-[#6E6E73] mt-0.5">{roleSubtitle}</p>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -270,9 +270,9 @@ export default function NotificationBell({ appleLight = false }) {
                   type="button"
                   onClick={handleMarkAllRead}
                   disabled={markingAll}
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-[#0071E3] hover:bg-[#EEF2FF] transition-colors"
+                  className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-[#0071E3] hover:bg-[#0071E3]/10 transition-colors"
                 >
-                  <CheckCheck size={14} />
+                  <CheckCheck size={13} />
                   <span>Mark all read</span>
                 </button>
               )}
@@ -280,28 +280,28 @@ export default function NotificationBell({ appleLight = false }) {
                 type="button"
                 onClick={() => loadNotifications(true)}
                 aria-label="Refresh notifications"
-                className="p-1.5 rounded-full text-[#6B7280] hover:text-[#111827] hover:bg-[#E5E7EB]/60 transition-colors"
+                className="w-7 h-7 rounded-full text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.05] flex items-center justify-center transition-colors"
               >
-                <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
               </button>
             </div>
           </div>
 
           {/* Notification List */}
-          <div className="max-h-[380px] overflow-y-auto divide-y divide-[#F3F4F6]">
+          <div className="max-h-[380px] overflow-y-auto divide-y divide-black/[0.06]">
             {loading && items.length === 0 ? (
-              <div className="px-5 py-10 text-center text-sm text-[#6B7280]">
+              <div className="px-5 py-10 text-center text-sm text-[#6E6E73]">
                 Loading portal notifications...
               </div>
             ) : items.length === 0 ? (
               <div className="px-5 py-10 text-center space-y-2">
-                <div className="w-10 h-10 rounded-full bg-[#F3F4F6] text-[#6B7280] flex items-center justify-center mx-auto">
+                <div className="w-10 h-10 rounded-full bg-[#F5F5F7] text-[#6E6E73] flex items-center justify-center mx-auto">
                   <Bell size={18} />
                 </div>
-                <p className="text-sm font-medium text-[#111827]">
+                <p className="text-sm font-semibold text-[#1D1D1F]">
                   No notifications yet
                 </p>
-                <p className="text-xs text-[#6B7280]">
+                <p className="text-xs text-[#6E6E73]">
                   Portal updates, approvals, requests, and settlements will appear here.
                 </p>
               </div>
@@ -310,7 +310,7 @@ export default function NotificationBell({ appleLight = false }) {
                 const meta = TYPE_META[item.type] || {
                   label: item.type?.replaceAll('_', ' ') || 'Notification',
                   icon: Info,
-                  badgeClass: 'bg-[#F3F4F6] text-[#374151]',
+                  badgeClass: 'bg-[#F5F5F7] text-[#1D1D1F]',
                 }
                 const Icon = meta.icon
                 return (
@@ -318,40 +318,44 @@ export default function NotificationBell({ appleLight = false }) {
                     key={item.id}
                     type="button"
                     onClick={() => handleMarkRead(item)}
-                    className={`w-full text-left px-4 py-3.5 transition-colors flex items-start gap-3 ${item.read
-                      ? 'bg-white hover:bg-[#F9FAFB]'
-                      : 'bg-[#F4F7FF] hover:bg-[#EEF2FF]'
-                      }`}
+                    className={`w-full text-left px-5 py-3.5 transition-colors flex items-start gap-3.5 ${
+                      item.read
+                        ? 'bg-transparent hover:bg-[#F5F5F7]/70'
+                        : 'bg-[#F5F5F7]/50 hover:bg-[#F5F5F7]'
+                    }`}
                   >
                     <div
-                      className={`mt-0.5 w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${meta.badgeClass}`}
+                      className={`mt-0.5 w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${meta.badgeClass}`}
                     >
-                      <Icon size={15} />
+                      <Icon size={16} />
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#4B5563]">
+                        <span className="text-xs font-semibold text-[#1D1D1F]">
                           {meta.label}
                         </span>
-                        <span className="text-[11px] text-[#6B7280] flex-shrink-0">
-                          {formatTimeAgo(item.createdAt)}
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <span className="text-[11px] text-[#86868B]">
+                            {formatTimeAgo(item.createdAt)}
+                          </span>
+                          {!item.read && (
+                            <span
+                              className="w-2 h-2 rounded-full bg-[#0071E3]"
+                              title="Unread"
+                            />
+                          )}
+                        </div>
                       </div>
                       <p
-                        className={`text-sm leading-snug ${item.read
-                          ? 'text-[#374151] font-normal'
-                          : 'text-[#111827] font-medium'
-                          }`}
+                        className={`text-[13px] leading-snug ${
+                          item.read
+                            ? 'text-[#6E6E73] font-normal'
+                            : 'text-[#1D1D1F] font-medium'
+                        }`}
                       >
                         {item.message}
                       </p>
                     </div>
-                    {!item.read && (
-                      <span
-                        className="mt-2 w-2 h-2 rounded-full bg-[#0071E3] flex-shrink-0"
-                        title="Unread"
-                      />
-                    )}
                   </button>
                 )
               })

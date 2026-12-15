@@ -223,7 +223,10 @@ public class UpiService {
     @Transactional(readOnly = true)
     public UpiResolveResponse resolveRecipient(String rawQuery) {
         User target = resolveUserEntity(rawQuery);
-        UpiProfile upi = upiProfileRepository.findByUserId(target.getId()).orElse(null);
+        UpiProfile upi = upiProfileRepository.findAllByActiveTrueOrderByCreatedAtDesc().stream()
+                .filter(p -> p.getUserId().equals(target.getId()))
+                .findFirst()
+                .orElse(null);
         String bankName = upi != null
                 ? bankRepository.findById(upi.getBankId()).map(Bank::getBankName).orElse(null)
                 : bankAccountRequestRepository
@@ -240,7 +243,8 @@ public class UpiService {
                 target.getEmail(),
                 target.getPaymentId(),
                 upi != null ? upi.getUpiId() : null,
-                bankName
+                bankName,
+                extractCustomerPhoto(target.getId())
         );
     }
 
@@ -320,7 +324,8 @@ public class UpiService {
                     bankName,
                     peerAccount != null && !peerAccount.isClosed(),
                     lastMessage,
-                    lastAt
+                    lastAt,
+                    extractCustomerPhoto(peer.getId())
             ));
         }
 
@@ -557,24 +562,38 @@ public class UpiService {
         // 3. Phone number match (exact digits or last 10 digits)
         String digits = normalizeDigits(resolvedQuery);
         if (digits.length() >= 7) {
-            Optional<UpiProfile> byPhoneProfile = upiProfileRepository.findByPhoneNumber(digits);
-            if (byPhoneProfile.isPresent()) {
-                return userRepository.findById(byPhoneProfile.get().getUserId())
-                        .orElseThrow(() -> new ResourceNotFoundException("User not found for phone: " + resolvedQuery));
-            }
-            Optional<User> byPhoneUser = userRepository.findByPhoneNumber(digits);
-            if (byPhoneUser.isPresent()) {
-                return byPhoneUser.get();
-            }
             for (UpiProfile p : upiProfileRepository.findAllByActiveTrueOrderByCreatedAtDesc()) {
                 if (phonesMatch(digits, p.getPhoneNumber())) {
                     return userRepository.findById(p.getUserId())
-                            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                            .orElseThrow(() -> new ResourceNotFoundException("User not found for phone: " + resolvedQuery));
+                }
+            }
+            for (User u : userRepository.findByRole(UserRole.CUSTOMER)) {
+                if (phonesMatch(digits, u.getPhoneNumber())) {
+                    return u;
                 }
             }
         }
 
         throw new ResourceNotFoundException("No OrbitPay user or UPI ID found matching: " + rawQuery);
+    }
+
+    private String extractCustomerPhoto(Long userId) {
+        if (userId == null) return null;
+        for (BankAccountRequest req : bankAccountRequestRepository.findByCustomerUserIdOrderByCreatedAtDesc(userId)) {
+            if (req.getFormDataJson() == null || req.getFormDataJson().isBlank()) continue;
+            try {
+                Map<String, Object> data = objectMapper.readValue(
+                        req.getFormDataJson(), new TypeReference<Map<String, Object>>() {});
+                Object photo = data.get("passport_photo");
+                if (photo == null) photo = data.get("customer_photo");
+                if (photo instanceof String s && s.startsWith("data:image/")) {
+                    return s;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
     }
 
     private UpiProfileResponse toProfileResponse(UpiProfile p) {

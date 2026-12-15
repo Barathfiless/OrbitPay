@@ -38,11 +38,35 @@ public class UserController {
     }
 
     @PostMapping("/me/pin")
-    @Operation(summary = "Set or update transaction PIN", description = "Requires 4-6 digits, BCrypt hashed and verified for transfers")
+    @Operation(summary = "Set or update UPI transaction PIN", description = "Requires 4 or 6 digits, BCrypt hashed and verified for UPI transfers")
     public ResponseEntity<Map<String, String>> setPin(@AuthenticationPrincipal GenPayPrincipal principal,
                                                       @Valid @RequestBody SetPinRequest request) {
         userService.setOrChangePin(principal.userId(), request);
-        return ResponseEntity.ok(Map.of("message", "Transaction PIN updated successfully"));
+        return ResponseEntity.ok(Map.of("message", "UPI Payments PIN updated successfully"));
+    }
+
+    @PostMapping("/me/security-pin")
+    @Operation(summary = "Set or update Customer Portal Account Security PIN (4 or 6 digits)")
+    public ResponseEntity<Map<String, String>> setSecurityPin(@AuthenticationPrincipal GenPayPrincipal principal,
+                                                              @Valid @RequestBody SetPinRequest request) {
+        userService.setOrChangeSecurityPin(principal.userId(), request);
+        return ResponseEntity.ok(Map.of("message", "Account Security PIN updated successfully"));
+    }
+
+    @PostMapping("/me/security-pin/verify")
+    @Operation(summary = "Verify Customer Portal Account Security PIN before editing settings")
+    public ResponseEntity<Map<String, Boolean>> verifySecurityPin(@AuthenticationPrincipal GenPayPrincipal principal,
+                                                                  @RequestBody Map<String, String> body) {
+        userService.verifySecurityPin(principal.userId(), body.get("pin"));
+        return ResponseEntity.ok(Map.of("verified", true));
+    }
+
+    @PostMapping("/me/atm-pin")
+    @Operation(summary = "Set or update 4-digit ATM Card PIN")
+    public ResponseEntity<Map<String, String>> setAtmPin(@AuthenticationPrincipal GenPayPrincipal principal,
+                                                         @Valid @RequestBody SetPinRequest request) {
+        userService.setOrChangeAtmPin(principal.userId(), request);
+        return ResponseEntity.ok(Map.of("message", "ATM Card PIN updated successfully"));
     }
 
     @PostMapping("/me/password")

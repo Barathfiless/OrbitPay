@@ -11,6 +11,9 @@ export const applyForBankAccount = (bankId, formData) =>
 export const getMyBankRequests = () =>
   client.get('/api/customer/banks/my-requests').then((r) => r.data)
 
+export const getMyVirtualCards = () =>
+  client.get('/api/customer/banks/virtual-cards').then((r) => r.data)
+
 export const getMyWallet = () =>
   client.get('/api/accounts/me').then((r) => r.data)
 
@@ -49,12 +52,25 @@ export const setUserPin = (pin, oldPin = null) =>
     .post('/api/users/me/pin', oldPin ? { pin, oldPin } : { pin })
     .then((r) => r.data)
 
+export const setSecurityPin = (pin, oldPin = null) =>
+  client
+    .post('/api/users/me/security-pin', oldPin ? { pin, oldPin } : { pin })
+    .then((r) => r.data)
+
+export const verifySecurityPin = (pin) =>
+  client.post('/api/users/me/security-pin/verify', { pin }).then((r) => r.data)
+
+export const setAtmPin = (pin, oldPin = null) =>
+  client
+    .post('/api/users/me/atm-pin', oldPin ? { pin, oldPin } : { pin })
+    .then((r) => r.data)
+
 export const changePassword = (oldPassword, newPassword) =>
   client
     .post('/api/users/me/password', { oldPassword, newPassword })
     .then((r) => r.data)
 
-// ─── UPI & GPay-Style Chats / Payments ───────────────────────────────────────
+// ─── UPI & OPay-Style Chats / Payments ───────────────────────────────────────
 
 export const getMyUpiProfile = () =>
   client.get('/api/upi/me').then((r) => r.data)

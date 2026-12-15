@@ -57,22 +57,74 @@ public class UserService {
     @Transactional
     public void setOrChangePin(Long userId, SetPinRequest request) {
         User user = getUserOrThrow(userId);
-
-        if (user.isPinSet()) {
-            if (request.oldPin() == null || request.oldPin().isBlank()) {
-                throw new GenPayException("OLD_PIN_REQUIRED", "Existing PIN must be verified before setting a new PIN", HttpStatus.BAD_REQUEST);
-            }
-            if (!passwordEncoder.matches(request.oldPin(), user.getPinHash())) {
-                throw new InvalidPinException(pinMaxAttempts);
-            }
-        }
+        boolean wasSet = user.isPinSet();
+        verifyOldPinIfSet(wasSet, user.getPinHash(), request.oldPin(), "UPI PIN");
 
         user.setPinHash(passwordEncoder.encode(request.pin()));
         user.resetPinFailures();
         userRepository.save(user);
 
-        auditService.record(userId, user.isPinSet() ? AuditAction.PIN_CHANGED : AuditAction.PIN_SET,
-                "USER", userId.toString(), "Transaction PIN updated");
+        auditService.record(userId, wasSet ? AuditAction.PIN_CHANGED : AuditAction.PIN_SET,
+                "USER", userId.toString(), "UPI Payments PIN updated");
+    }
+
+    @Transactional
+    public void setOrChangeSecurityPin(Long userId, SetPinRequest request) {
+        if (!request.pin().matches("^(\\d{4}|\\d{6})$")) {
+            throw new GenPayException("INVALID_SECURITY_PIN",
+                    "Account Security PIN must be 4 or 6 numeric digits", HttpStatus.BAD_REQUEST);
+        }
+        User user = getUserOrThrow(userId);
+        boolean wasSet = user.isSecurityPinSet();
+        verifyOldPinIfSet(wasSet, user.getSecurityPinHash(), request.oldPin(), "Account Security PIN");
+
+        user.setSecurityPinHash(passwordEncoder.encode(request.pin()));
+        userRepository.save(user);
+
+        auditService.record(userId, wasSet ? AuditAction.PIN_CHANGED : AuditAction.PIN_SET,
+                "USER", userId.toString(), "Customer Portal Account Security PIN updated");
+    }
+
+    @Transactional(readOnly = true)
+    public void verifySecurityPin(Long userId, String pin) {
+        User user = getUserOrThrow(userId);
+        if (!user.isSecurityPinSet()) {
+            throw new GenPayException("SECURITY_PIN_NOT_SET",
+                    "Customer Portal Account Security PIN is not set yet", HttpStatus.BAD_REQUEST);
+        }
+        if (pin == null || !passwordEncoder.matches(pin, user.getSecurityPinHash())) {
+            throw new GenPayException("INVALID_SECURITY_PIN",
+                    "Incorrect Account Security PIN", HttpStatus.UNAUTHORIZED);
+        }
+    }
+
+    @Transactional
+    public void setOrChangeAtmPin(Long userId, SetPinRequest request) {
+        if (!request.pin().matches("^\\d{4}$")) {
+            throw new GenPayException("INVALID_ATM_PIN",
+                    "ATM Card PIN must be exactly 4 numeric digits", HttpStatus.BAD_REQUEST);
+        }
+        User user = getUserOrThrow(userId);
+        boolean wasSet = user.isAtmPinSet();
+        verifyOldPinIfSet(wasSet, user.getAtmPinHash(), request.oldPin(), "ATM Card PIN");
+
+        user.setAtmPinHash(passwordEncoder.encode(request.pin()));
+        userRepository.save(user);
+
+        auditService.record(userId, wasSet ? AuditAction.PIN_CHANGED : AuditAction.PIN_SET,
+                "USER", userId.toString(), "ATM Card PIN updated");
+    }
+
+    private void verifyOldPinIfSet(boolean isSet, String existingHash, String oldPin, String label) {
+        if (isSet) {
+            if (oldPin == null || oldPin.isBlank()) {
+                throw new GenPayException("OLD_PIN_REQUIRED",
+                        "Current " + label + " must be verified before setting a new PIN", HttpStatus.BAD_REQUEST);
+            }
+            if (!passwordEncoder.matches(oldPin, existingHash)) {
+                throw new InvalidPinException(pinMaxAttempts);
+            }
+        }
     }
 
     @Transactional

@@ -32,6 +32,7 @@ import Spinner from './Spinner.jsx'
 import DocumentUploadField from './DocumentUploadField.jsx'
 import BankLogoBadge from './BankLogoBadge.jsx'
 import { lookupIndianPincode } from '../utils/pincodeLookup.js'
+import { exportLedgerPdf } from '../utils/ledgerPdf.js'
 import { getBankCustomerPassbook } from '../api/bank'
 
 function StatusPill({ status }) {
@@ -40,10 +41,10 @@ function StatusPill({ status }) {
     s === 'APPROVED' || s === 'PUBLISHED' || s === 'ACTIVE'
       ? 'bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]'
       : s === 'REJECTED'
-      ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
-      : s === 'FROZEN'
-      ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
-      : 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
+        ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
+        : s === 'FROZEN'
+          ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
+          : 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
 
   return (
     <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase px-2.5 py-0.5 rounded-full border ${styles}`}>
@@ -53,30 +54,103 @@ function StatusPill({ status }) {
 }
 
 function ProofThumbnail({ label, src }) {
+  const [previewOpen, setPreviewOpen] = useState(false)
   if (!src) return null
   const isPdf = String(src).startsWith('data:application/pdf')
   const isImg = String(src).startsWith('data:image/')
+  const ext = isPdf ? 'pdf' : 'png'
+
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-[#111827]">{label}</span>
-        <a
-          href={src}
-          target="_blank"
-          rel="noreferrer"
-          className="text-xs font-semibold text-[#0071E3] hover:underline"
-        >
-          Open
-        </a>
+    <>
+      <div className="rounded-[20px] border border-black/[0.05] bg-white p-3.5 space-y-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-[#1D1D1F]">{label}</span>
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-[#0071E3] text-[11px] font-semibold px-2.5 py-0.5 transition-colors"
+          >
+            Open
+          </button>
+        </div>
+        {isImg ? (
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="w-full block text-left group"
+          >
+            <img
+              src={src}
+              alt={label}
+              className="w-full h-36 object-contain rounded-xl bg-[#F5F5F7] border border-black/[0.04] group-hover:opacity-90 transition-opacity"
+            />
+          </button>
+        ) : isPdf ? (
+          <div
+            onClick={() => setPreviewOpen(true)}
+            className="relative cursor-pointer group"
+          >
+            <iframe
+              title={label}
+              src={src}
+              className="w-full h-36 rounded-xl bg-[#F5F5F7] border border-black/[0.04] pointer-events-none"
+            />
+          </div>
+        ) : (
+          <p className="text-xs text-[#6E6E73] truncate">{src}</p>
+        )}
       </div>
-      {isImg ? (
-        <img src={src} alt={label} className="w-full h-36 object-contain rounded-lg bg-white border border-[#E2E8F0]" />
-      ) : isPdf ? (
-        <iframe title={label} src={src} className="w-full h-36 rounded-lg bg-white border border-[#E2E8F0]" />
-      ) : (
-        <p className="text-xs text-[#64748B] truncate">{src}</p>
+
+      {previewOpen && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setPreviewOpen(false)}
+        >
+          <div
+            className="bg-[#F5F5F7] rounded-[28px] max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col border border-black/[0.1] shadow-[0_28px_72px_rgba(0,0,0,0.3)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 bg-white/85 backdrop-blur-xl border-b border-black/[0.06] flex items-center justify-between gap-4">
+              <h4 className="text-sm font-bold text-[#1D1D1F]">{label}</h4>
+              <div className="flex items-center gap-2">
+                <a
+                  href={src}
+                  download={`${label.toLowerCase().replace(/\s+/g, '_')}.${ext}`}
+                  className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold px-3.5 py-1.5 transition-colors"
+                >
+                  Download
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(false)}
+                  aria-label="Close preview"
+                  className="w-8 h-8 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] flex items-center justify-center transition-colors"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            </div>
+            <div className="p-5 overflow-auto no-scrollbar flex-1 flex items-center justify-center bg-[#F5F5F7]">
+              {isImg ? (
+                <img
+                  src={src}
+                  alt={label}
+                  className="max-h-[75vh] max-w-full object-contain rounded-2xl bg-white shadow-sm"
+                />
+              ) : isPdf ? (
+                <iframe
+                  title={label}
+                  src={src}
+                  className="w-full h-[75vh] rounded-2xl bg-white border border-black/[0.06]"
+                />
+              ) : (
+                <p className="text-sm text-[#1D1D1F] break-all">{src}</p>
+              )}
+            </div>
+          </div>
+        </div>
       )}
-    </div>
+    </>
   )
 }
 
@@ -341,13 +415,12 @@ export function BankCreationFormView({
                       setDragIndex(null)
                       setDragOverIndex(null)
                     }}
-                    className={`rounded-2xl p-3.5 transition-all border ${
-                      isDragOver
-                        ? 'border-[#0071E3] bg-[#0071E3]/[0.04] ring-2 ring-[#0071E3]/20'
-                        : isDragging
+                    className={`rounded-2xl p-3.5 transition-all border ${isDragOver
+                      ? 'border-[#0071E3] bg-[#0071E3]/[0.04] ring-2 ring-[#0071E3]/20'
+                      : isDragging
                         ? 'opacity-50 border-black/15 bg-[#F5F5F7]'
                         : 'border-black/[0.06] bg-[#F5F5F7]/75 hover:bg-[#F5F5F7]'
-                    }`}
+                      }`}
                   >
                     <div className="flex flex-wrap items-start gap-2.5">
                       {/* Drag Handle & Order Number */}
@@ -424,11 +497,11 @@ export function BankCreationFormView({
                             onChange={(e) =>
                               hasOptions
                                 ? updateField(idx, {
-                                    options: e.target.value
-                                      .split(',')
-                                      .map((s) => s.trim())
-                                      .filter(Boolean),
-                                  })
+                                  options: e.target.value
+                                    .split(',')
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                })
                                 : updateField(idx, { placeholder: e.target.value })
                             }
                           />
@@ -474,11 +547,10 @@ export function BankCreationFormView({
                         <button
                           type="button"
                           onClick={() => setExpandedIdx(isExpanded ? null : idx)}
-                          className={`p-1.5 rounded-full transition-colors ${
-                            isExpanded || field.pattern || field.width === 'half'
-                              ? 'bg-[#0071E3]/12 text-[#0071E3]'
-                              : 'text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-white'
-                          }`}
+                          className={`p-1.5 rounded-full transition-colors ${isExpanded || field.pattern || field.width === 'half'
+                            ? 'bg-[#0071E3]/12 text-[#0071E3]'
+                            : 'text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-white'
+                            }`}
                           title="Pattern & layout settings"
                         >
                           <SlidersHorizontal size={13} />
@@ -667,11 +739,10 @@ export function BankCreationFormView({
                             key={opt}
                             type="button"
                             onClick={() => handlePreviewChange(field.name, opt)}
-                            className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors ${
-                              val === opt
-                                ? 'bg-[#0071E3] text-white'
-                                : 'bg-[#ECECEE] text-[#1D1D1F] hover:bg-[#E2E2E6]'
-                            }`}
+                            className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors ${val === opt
+                              ? 'bg-[#0071E3] text-white'
+                              : 'bg-[#ECECEE] text-[#1D1D1F] hover:bg-[#E2E2E6]'
+                              }`}
                           >
                             {opt}
                           </button>
@@ -707,19 +778,18 @@ export function BankCreationFormView({
                             field.type === 'date'
                               ? 'date'
                               : field.type === 'tel'
-                              ? 'tel'
-                              : field.type === 'email'
-                              ? 'email'
-                              : field.type === 'number'
-                              ? 'number'
-                              : 'text'
+                                ? 'tel'
+                                : field.type === 'email'
+                                  ? 'email'
+                                  : field.type === 'number'
+                                    ? 'number'
+                                    : 'text'
                           }
                           maxLength={isPin ? 6 : undefined}
-                          className={`w-full rounded-xl border px-3.5 py-2 text-[13px] text-[#1D1D1F] focus:outline-none ${
-                            patternInvalid
-                              ? 'bg-[#FFF5F5] border-red-300 focus:border-red-400'
-                              : 'bg-[#F5F5F7] border-transparent focus:bg-white focus:border-[#0071E3]'
-                          }`}
+                          className={`w-full rounded-xl border px-3.5 py-2 text-[13px] text-[#1D1D1F] focus:outline-none ${patternInvalid
+                            ? 'bg-[#FFF5F5] border-red-300 focus:border-red-400'
+                            : 'bg-[#F5F5F7] border-transparent focus:bg-white focus:border-[#0071E3]'
+                            }`}
                           placeholder={field.placeholder || ''}
                           value={val}
                           onChange={(e) => handlePreviewChange(field.name, e.target.value)}
@@ -804,11 +874,10 @@ export function BankRequestApprovalView({
               key={tab.id || 'ALL'}
               type="button"
               onClick={() => setReqFilter(tab.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                reqFilter === tab.id
-                  ? 'bg-[#0B1221] text-white border-[#0B1221]'
-                  : 'bg-white text-[#475569] border-[#E2E8F0] hover:border-[#0B1221]'
-              }`}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${reqFilter === tab.id
+                ? 'bg-[#0B1221] text-white border-[#0B1221]'
+                : 'bg-white text-[#475569] border-[#E2E8F0] hover:border-[#0B1221]'
+                }`}
             >
               {tab.label}
             </button>
@@ -921,34 +990,66 @@ export function BankRequestApprovalView({
         </div>
       </div>
 
-      {/* Inspect Submitted Form & Proofs Modal */}
+      {/* Inspect Submitted Form & Proofs Modal (Apple / iOS Style) */}
       {inspectReq && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setInspectReq(null)}>
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setInspectReq(null)}
+        >
+          <div
+            className="bg-[#F5F5F7] rounded-[28px] max-w-2xl w-full max-h-[86vh] overflow-hidden flex flex-col border border-black/[0.08] shadow-[0_24px_64px_rgba(0,0,0,0.22)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 bg-white/85 backdrop-blur-xl border-b border-black/[0.06] flex items-center justify-between gap-4">
               <div>
-                <h3 className="text-base font-bold text-[#111827]">{inspectReq.customerName} — KYC Submission</h3>
-                <p className="text-xs text-[#64748B]">{inspectReq.customerEmail}</p>
+                <h3 className="text-base font-bold tracking-tight text-[#1D1D1F]">
+                  {inspectReq.customerName} — KYC Submission
+                </h3>
+                <p className="text-xs text-[#6E6E73] mt-0.5">{inspectReq.customerEmail}</p>
               </div>
-              <button type="button" onClick={() => setInspectReq(null)} className="p-1.5 rounded-lg hover:bg-[#F1F5F9]">
-                <X size={16} />
+              <button
+                type="button"
+                onClick={() => setInspectReq(null)}
+                aria-label="Close"
+                className="w-8 h-8 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] flex items-center justify-center transition-colors"
+              >
+                <X size={15} />
               </button>
             </div>
-            <div className="p-5 overflow-y-auto space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                {Object.entries(inspectReq.formData || {})
-                  .filter(([, v]) => typeof v === 'string' && !v.startsWith('data:'))
-                  .map(([k, v]) => (
-                    <div key={k} className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
-                      <p className="text-[10px] font-bold uppercase text-[#64748B]">{k.replace(/_/g, ' ')}</p>
-                      <p className="text-[#111827] font-semibold mt-0.5 break-words">{v || '—'}</p>
-                    </div>
-                  ))}
+
+            <div className="p-6 overflow-y-auto no-scrollbar space-y-6">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[#6E6E73] px-1">
+                  Applicant Information
+                </p>
+                <div className="bg-white rounded-[20px] border border-black/[0.04] shadow-[0_2px_10px_rgba(0,0,0,0.02)] divide-y divide-black/[0.06] overflow-hidden">
+                  {Object.entries(inspectReq.formData || {})
+                    .filter(([, v]) => typeof v === 'string' && !v.startsWith('data:'))
+                    .map(([k, v]) => (
+                      <div
+                        key={k}
+                        className="px-5 py-3 flex items-center justify-between gap-4 text-sm"
+                      >
+                        <span className="text-xs font-medium text-[#6E6E73] capitalize">
+                          {k.replace(/_/g, ' ')}
+                        </span>
+                        <span className="text-[13px] font-semibold text-[#1D1D1F] text-right break-words max-w-[65%]">
+                          {v || '—'}
+                        </span>
+                      </div>
+                    ))}
+                </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <ProofThumbnail label="Passport Photo" src={inspectReq.formData?.passport_photo || inspectReq.formData?.customer_photo} />
-                <ProofThumbnail label="PAN Card Proof" src={inspectReq.formData?.pan_proof} />
-                <ProofThumbnail label="Aadhaar Proof" src={inspectReq.formData?.aadhaar_proof} />
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[#6E6E73] px-1">
+                  Uploaded KYC Proofs
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <ProofThumbnail label="Passport Photo" src={inspectReq.formData?.passport_photo || inspectReq.formData?.customer_photo} />
+                  <ProofThumbnail label="PAN Card Proof" src={inspectReq.formData?.pan_proof} />
+                  <ProofThumbnail label="Aadhaar Proof" src={inspectReq.formData?.aadhaar_proof} />
+                </div>
               </div>
             </div>
           </div>
@@ -1060,180 +1161,180 @@ export function BankAccountCreationView({
             Instant Activation
           </span>
         </div>
-      <form onSubmit={onSubmit} className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className={labelCls}>Full Legal Name *</label>
-            <input
-              type="text"
-              required
-              placeholder="As per PAN / Aadhaar"
-              className={inputCls}
-              value={form.customerName}
-              onChange={(e) => setForm((p) => ({ ...p, customerName: e.target.value }))}
-            />
+        <form onSubmit={onSubmit} className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className={labelCls}>Full Legal Name *</label>
+              <input
+                type="text"
+                required
+                placeholder="As per PAN / Aadhaar"
+                className={inputCls}
+                value={form.customerName}
+                onChange={(e) => setForm((p) => ({ ...p, customerName: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Customer Email *</label>
+              <input
+                type="email"
+                required
+                placeholder="customer@example.com"
+                className={inputCls}
+                value={form.customerEmail}
+                onChange={(e) => setForm((p) => ({ ...p, customerEmail: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>
+                Mobile Number * <span className="text-[11px] font-normal text-[#86868B]">(linked to Aadhaar)</span>
+              </label>
+              <input
+                type="tel"
+                required
+                placeholder="Active mobile number for e-KYC/OTPs"
+                className={inputCls}
+                value={form.customerPhone}
+                onChange={(e) => setForm((p) => ({ ...p, customerPhone: e.target.value }))}
+              />
+            </div>
+
+            <div>
+              <label className={labelCls}>PAN Card *</label>
+              <input
+                type="text"
+                required
+                placeholder="ABCDE1234F"
+                className={`${inputCls} uppercase`}
+                value={form.panNumber}
+                onChange={(e) => setForm((p) => ({ ...p, panNumber: e.target.value.toUpperCase() }))}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Aadhaar Number *</label>
+              <input
+                type="text"
+                required
+                placeholder="XXXX-XXXX-XXXX"
+                className={inputCls}
+                value={form.aadhaarNumber}
+                onChange={(e) => setForm((p) => ({ ...p, aadhaarNumber: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Account Type</label>
+              <select
+                className={inputCls}
+                value={form.accountType}
+                onChange={(e) => setForm((p) => ({ ...p, accountType: e.target.value }))}
+              >
+                <option value="Savings Account">Savings Account</option>
+                <option value="Current Account">Current Account</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className={labelCls}>Residential Address *</label>
+              <input
+                type="text"
+                required
+                placeholder="Door No, Street, Locality"
+                className={inputCls}
+                value={form.address}
+                onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Initial Deposit (₹)</label>
+              <input
+                type="number"
+                min="0"
+                className={`${inputCls} tabular-nums`}
+                value={form.initialDepositInr}
+                onChange={(e) => setForm((p) => ({ ...p, initialDepositInr: e.target.value }))}
+              />
+            </div>
           </div>
-          <div>
-            <label className={labelCls}>Customer Email *</label>
-            <input
-              type="email"
-              required
-              placeholder="customer@example.com"
-              className={inputCls}
-              value={form.customerEmail}
-              onChange={(e) => setForm((p) => ({ ...p, customerEmail: e.target.value }))}
-            />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <label className={labelCls}>
+                Pincode * {lookingUpPin && <span className="text-[11px] text-[#0071E3]">(Detecting...)</span>}
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={6}
+                placeholder="6-digit Pincode"
+                className={`${inputCls} tabular-nums`}
+                value={form.pincode}
+                onChange={(e) => handlePincodeChange(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>State (Auto-detected)</label>
+              <input
+                type="text"
+                readOnly
+                placeholder="State"
+                className={`${inputCls} bg-[#F5F5F7]/70 text-[#6E6E73] cursor-not-allowed`}
+                value={form.state}
+                onChange={(e) => setForm((p) => ({ ...p, state: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>District (Auto-detected)</label>
+              <input
+                type="text"
+                readOnly
+                placeholder="District"
+                className={`${inputCls} bg-[#F5F5F7]/70 text-[#6E6E73] cursor-not-allowed`}
+                value={form.district}
+                onChange={(e) => setForm((p) => ({ ...p, district: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>City (Auto-detected)</label>
+              <input
+                type="text"
+                readOnly
+                placeholder="City"
+                className={`${inputCls} bg-[#F5F5F7]/70 text-[#6E6E73] cursor-not-allowed`}
+                value={form.city}
+                onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
+              />
+            </div>
           </div>
-          <div>
-            <label className={labelCls}>
-              Mobile Number * <span className="text-[11px] font-normal text-[#86868B]">(linked to Aadhaar)</span>
-            </label>
-            <input
-              type="tel"
-              required
-              placeholder="Active mobile number for e-KYC/OTPs"
-              className={inputCls}
-              value={form.customerPhone}
-              onChange={(e) => setForm((p) => ({ ...p, customerPhone: e.target.value }))}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+            <DocumentUploadField
+              label="Passport Photo (PDF / Image)"
+              value={form.passportPhoto}
+              onChange={(val) => setForm((p) => ({ ...p, passportPhoto: val }))}
+            />
+            <DocumentUploadField
+              label="PAN Card Proof (PDF / Image)"
+              value={form.panProof}
+              onChange={(val) => setForm((p) => ({ ...p, panProof: val }))}
+            />
+            <DocumentUploadField
+              label="Aadhaar Proof (PDF / Image)"
+              value={form.aadhaarProof}
+              onChange={(val) => setForm((p) => ({ ...p, aadhaarProof: val }))}
             />
           </div>
 
-          <div>
-            <label className={labelCls}>PAN Card *</label>
-            <input
-              type="text"
-              required
-              placeholder="ABCDE1234F"
-              className={`${inputCls} uppercase`}
-              value={form.panNumber}
-              onChange={(e) => setForm((p) => ({ ...p, panNumber: e.target.value.toUpperCase() }))}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Aadhaar Number *</label>
-            <input
-              type="text"
-              required
-              placeholder="XXXX-XXXX-XXXX"
-              className={inputCls}
-              value={form.aadhaarNumber}
-              onChange={(e) => setForm((p) => ({ ...p, aadhaarNumber: e.target.value }))}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Account Type</label>
-            <select
-              className={inputCls}
-              value={form.accountType}
-              onChange={(e) => setForm((p) => ({ ...p, accountType: e.target.value }))}
+          <div className="pt-5 border-t border-black/[0.06] flex justify-end">
+            <button
+              type="submit"
+              disabled={creating}
+              className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-[13px] font-medium py-2.5 px-6 inline-flex items-center gap-2 shadow-sm transition-colors"
             >
-              <option value="Savings Account">Savings Account</option>
-              <option value="Current Account">Current Account</option>
-            </select>
+              {creating ? <Spinner size={15} color="white" /> : <ArrowUp size={15} strokeWidth={2.5} />}
+              <span>Create Customer Account</span>
+            </button>
           </div>
-
-          <div className="md:col-span-2">
-            <label className={labelCls}>Residential Address *</label>
-            <input
-              type="text"
-              required
-              placeholder="Door No, Street, Locality"
-              className={inputCls}
-              value={form.address}
-              onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Initial Deposit (₹)</label>
-            <input
-              type="number"
-              min="0"
-              className={`${inputCls} tabular-nums`}
-              value={form.initialDepositInr}
-              onChange={(e) => setForm((p) => ({ ...p, initialDepositInr: e.target.value }))}
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-          <div>
-            <label className={labelCls}>
-              Pincode * {lookingUpPin && <span className="text-[11px] text-[#0071E3]">(Detecting...)</span>}
-            </label>
-            <input
-              type="text"
-              required
-              maxLength={6}
-              placeholder="6-digit Pincode"
-              className={`${inputCls} tabular-nums`}
-              value={form.pincode}
-              onChange={(e) => handlePincodeChange(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>State (Auto-detected)</label>
-            <input
-              type="text"
-              readOnly
-              placeholder="State"
-              className={`${inputCls} bg-[#F5F5F7]/70 text-[#6E6E73] cursor-not-allowed`}
-              value={form.state}
-              onChange={(e) => setForm((p) => ({ ...p, state: e.target.value }))}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>District (Auto-detected)</label>
-            <input
-              type="text"
-              readOnly
-              placeholder="District"
-              className={`${inputCls} bg-[#F5F5F7]/70 text-[#6E6E73] cursor-not-allowed`}
-              value={form.district}
-              onChange={(e) => setForm((p) => ({ ...p, district: e.target.value }))}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>City (Auto-detected)</label>
-            <input
-              type="text"
-              readOnly
-              placeholder="City"
-              className={`${inputCls} bg-[#F5F5F7]/70 text-[#6E6E73] cursor-not-allowed`}
-              value={form.city}
-              onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-          <DocumentUploadField
-            label="Passport Photo (PDF / Image)"
-            value={form.passportPhoto}
-            onChange={(val) => setForm((p) => ({ ...p, passportPhoto: val }))}
-          />
-          <DocumentUploadField
-            label="PAN Card Proof (PDF / Image)"
-            value={form.panProof}
-            onChange={(val) => setForm((p) => ({ ...p, panProof: val }))}
-          />
-          <DocumentUploadField
-            label="Aadhaar Proof (PDF / Image)"
-            value={form.aadhaarProof}
-            onChange={(val) => setForm((p) => ({ ...p, aadhaarProof: val }))}
-          />
-        </div>
-
-        <div className="pt-5 border-t border-black/[0.06] flex justify-end">
-          <button
-            type="submit"
-            disabled={creating}
-            className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-[13px] font-medium py-2.5 px-6 inline-flex items-center gap-2 shadow-sm transition-colors"
-          >
-            {creating ? <Spinner size={15} color="white" /> : <ArrowUp size={15} strokeWidth={2.5} />}
-            <span>Create Customer Account</span>
-          </button>
-        </div>
-      </form>
+        </form>
       </div>
 
       {/* Right Column: Live Account Summary & KYC Checklist */}
@@ -1293,11 +1394,10 @@ export function BankAccountCreationView({
               >
                 <span className="text-[#1D1D1F] font-medium">{item.label}</span>
                 <span
-                  className={`inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full ${
-                    item.done
-                      ? 'bg-[#34C759]/12 text-[#1D7F3C]'
-                      : 'bg-white text-[#86868B]'
-                  }`}
+                  className={`inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full ${item.done
+                    ? 'bg-[#34C759]/12 text-[#1D7F3C]'
+                    : 'bg-white text-[#86868B]'
+                    }`}
                 >
                   <CheckCircle2 size={12} />
                   {item.done ? 'Ready' : 'Pending'}
@@ -1625,8 +1725,8 @@ export function BankVirtualCardPublishView({
     selectedNetwork === 'RUPAY'
       ? 'RuPay'
       : selectedNetwork === 'VISA'
-      ? 'Visa'
-      : 'Mastercard'
+        ? 'Visa'
+        : 'Mastercard'
 
   const renderCardPill = (status) => {
     const normalized = String(status || 'READY').toUpperCase()
@@ -1675,11 +1775,10 @@ export function BankVirtualCardPublishView({
                 key={net.id}
                 type="button"
                 onClick={() => setSelectedNetwork(net.id)}
-                className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all ${
-                  selectedNetwork === net.id
-                    ? 'bg-white text-[#1D1D1F] shadow-sm'
-                    : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                }`}
+                className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all ${selectedNetwork === net.id
+                  ? 'bg-white text-[#1D1D1F] shadow-sm'
+                  : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                  }`}
               >
                 {net.label}
               </button>
@@ -1700,56 +1799,49 @@ export function BankVirtualCardPublishView({
                   3D Virtual ATM Card
                 </span>
                 <span
-                  className={`text-[12px] font-medium ${
-                    !activeCard
-                      ? 'text-[#B25000]'
-                      : isFrozen
+                  className={`text-[12px] font-medium ${!activeCard
+                    ? 'text-[#B25000]'
+                    : isFrozen
                       ? 'text-[#0071E3]'
                       : 'text-[#1D7F3C]'
-                  }`}
+                    }`}
                 >
                   {!activeCard
                     ? 'Ready to publish'
                     : isFrozen
-                    ? 'Frozen token'
-                    : 'Active token'}
+                      ? 'Frozen token'
+                      : 'Active token'}
                 </span>
               </div>
 
               <div
-                className={`relative overflow-hidden rounded-2xl p-5 text-white shadow-xl flex flex-col justify-between w-full aspect-[1.586/1] transition-all ${
+                className={`relative overflow-hidden rounded-2xl p-5 text-white shadow-[0_18px_40px_rgba(0,0,0,0.22)] flex flex-col justify-between w-full aspect-[1.68/1] transition-all ${
                   isFrozen
-                    ? 'bg-gradient-to-br from-[#334155] via-[#1E293B] to-[#0F172A]'
-                    : 'bg-gradient-to-br from-[#0A1128] via-[#101D42] to-[#13295E]'
+                    ? 'bg-gradient-to-br from-[#3A3A3C] via-[#2C2C2E] to-[#1C1C1E]'
+                    : 'bg-gradient-to-br from-[#1C1C1E] via-[#111113] to-[#000000]'
                 }`}
               >
-                <div className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-white/[0.06] blur-xl" />
-
-                {/* Bank Name + Network Badge */}
-                <div className="flex items-start justify-between relative z-10">
-                  <div>
-                    <p className="text-[11px] font-mono tracking-[0.2em] text-white/75 uppercase truncate max-w-[240px]">
-                      {bank?.bankName || activeCard?.bankName || 'BANK INSTITUTION'}
-                    </p>
-                    <p className="text-sm font-bold text-white mt-0.5">
-                      {netDisplay} Platinum
-                    </p>
+                {/* Brand + Bank Name + Network Badge (Matches Customer Portal Card UI) */}
+                <div className="flex items-center justify-between relative z-10">
+                  <span className="text-sm font-semibold tracking-tight">OrbitPay</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-white/70 truncate max-w-[170px]">
+                      {bank?.bankName || activeCard?.bankName || 'ORBITPAY PRIVATE'}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-white/10 border border-white/20 text-[10px] font-semibold">
+                      {netDisplay}
+                    </span>
                   </div>
-                  <span className="px-2.5 py-1 rounded-md border border-white/25 bg-white/10 text-xs font-bold tracking-wide">
-                    {netDisplay}
-                  </span>
                 </div>
 
                 {/* EMV Chip + Contactless Wave */}
-                <div className="flex items-center gap-3 relative z-10 my-2">
-                  <div className="w-11 h-8 rounded-md bg-gradient-to-br from-[#FDE68A] via-[#F59E0B] to-[#B45309] border border-[#FEF3C7]/60 shadow-inner flex items-center justify-center">
-                    <div className="w-7 h-5 rounded-sm border border-[#78350F]/35 grid grid-cols-2 gap-px opacity-60" />
-                  </div>
-                  <Wifi size={18} className="rotate-90 text-white/75" />
+                <div className="flex items-center gap-2.5 my-2 relative z-10">
+                  <div className="w-9 h-7 rounded-md bg-gradient-to-br from-[#E5E7EB] via-[#D1D5DB] to-[#9CA3AF] opacity-90" />
+                  <Wifi size={16} className="rotate-90 text-white/65" />
                 </div>
 
                 {/* Card Number (DB-Unique on Publish) */}
-                <p className="font-mono text-lg sm:text-xl font-semibold tracking-[0.18em] relative z-10">
+                <p className="font-mono text-base sm:text-lg font-semibold tracking-[0.18em] relative z-10">
                   {activeCard
                     ? showSecrets
                       ? formatCardNumber(activeCard.cardNumber)
@@ -1758,12 +1850,12 @@ export function BankVirtualCardPublishView({
                 </p>
 
                 {/* Footer: Cardholder, EXP, CVV */}
-                <div className="flex items-end justify-between pt-3 border-t border-white/15 relative z-10">
+                <div className="flex items-end justify-between pt-2 border-t border-white/10 text-xs relative z-10">
                   <div>
-                    <p className="text-[10px] font-mono uppercase tracking-widest text-white/55">
-                      CARDHOLDER
+                    <p className="text-[9px] font-mono uppercase tracking-widest text-white/50">
+                      Cardholder
                     </p>
-                    <p className="text-xs sm:text-sm font-bold tracking-wide uppercase truncate max-w-[210px] mt-0.5">
+                    <p className="font-semibold mt-0.5 truncate max-w-[180px]">
                       {activeCard?.cardHolderName || selectedReq.customerName}
                     </p>
                   </div>
@@ -1815,11 +1907,10 @@ export function BankVirtualCardPublishView({
                     <button
                       type="button"
                       onClick={() => onToggleCardStatus(activeCard.id, !isFrozen)}
-                      className={`px-4 py-2 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors ${
-                        isFrozen
-                          ? 'bg-[#34C759]/12 text-[#1D7F3C] hover:bg-[#34C759]/20'
-                          : 'bg-[#FF3B30]/10 text-[#D70015] hover:bg-[#FF3B30]/18'
-                      }`}
+                      className={`px-4 py-2 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors ${isFrozen
+                        ? 'bg-[#34C759]/12 text-[#1D7F3C] hover:bg-[#34C759]/20'
+                        : 'bg-[#FF3B30]/10 text-[#D70015] hover:bg-[#FF3B30]/18'
+                        }`}
                     >
                       {isFrozen ? <PlayCircle size={14} /> : <Lock size={14} />}
                       <span>{isFrozen ? 'Activate Card' : 'Freeze Card'}</span>
@@ -1886,10 +1977,10 @@ export function BankVirtualCardPublishView({
                     {displayNetwork === 'RUPAY'
                       ? 'RuPay'
                       : displayNetwork === 'VISA'
-                      ? 'Visa'
-                      : displayNetwork === 'MASTERCARD'
-                      ? 'Mastercard'
-                      : displayNetwork}
+                        ? 'Visa'
+                        : displayNetwork === 'MASTERCARD'
+                          ? 'Mastercard'
+                          : displayNetwork}
                   </p>
                 </div>
               </div>
@@ -1957,9 +2048,8 @@ export function BankVirtualCardPublishView({
                 <div
                   key={req.id}
                   onClick={() => setSelectedReqId(req.id)}
-                  className={`px-6 py-4 flex flex-wrap items-center justify-between gap-4 cursor-pointer transition-colors ${
-                    isSelected ? 'bg-[#0071E3]/[0.04]' : 'hover:bg-[#F5F5F7]/70'
-                  }`}
+                  className={`px-6 py-4 flex flex-wrap items-center justify-between gap-4 cursor-pointer transition-colors ${isSelected ? 'bg-[#0071E3]/[0.04]' : 'hover:bg-[#F5F5F7]/70'
+                    }`}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2.5">
@@ -1985,11 +2075,10 @@ export function BankVirtualCardPublishView({
 
                     {card ? (
                       <span
-                        className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors ${
-                          isSelected
-                            ? 'bg-[#0071E3] text-white'
-                            : 'bg-[#ECECEE] text-[#1D1D1F]'
-                        }`}
+                        className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors ${isSelected
+                          ? 'bg-[#0071E3] text-white'
+                          : 'bg-[#ECECEE] text-[#1D1D1F]'
+                          }`}
                       >
                         {isSelected ? 'Viewing Card' : 'View Card'}
                       </span>
@@ -2047,60 +2136,68 @@ export function BankPassbookLedgerView({ bank }) {
       setPassbook(null)
       setError(
         err.response?.data?.message ||
-          'No matching customer account found for this Account Number and Phone Number.'
+        'No matching customer account found for this Account Number and Phone Number.'
       )
     } finally {
       setLoading(false)
     }
   }
 
-  const exportCsv = () => {
+  const exportPdf = async () => {
     if (!passbook?.entries?.length) return
-    const headers = ['Date & Time', 'Particulars', 'Ref / UTR', 'Debit (INR)', 'Credit (INR)', 'Balance (INR)']
-    const rows = passbook.entries.map((row) => [
-      row.createdAt ? new Date(row.createdAt).toLocaleString('en-IN') : '',
-      `"${String(row.particulars || '').replace(/"/g, '""')}"`,
-      row.reference || '',
-      row.debitInr || '',
-      row.creditInr || '',
-      row.balanceInr || '',
-    ])
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n')
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `passbook-${passbook.accountNumber}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+    await exportLedgerPdf({
+      bankName: passbook.bankName || bank?.bankName || 'STATE BANK OF INDIA',
+      bankLogo: passbook.bankLogo || bank?.bankLogo || '',
+      customerName: passbook.customerName,
+      customerEmail: passbook.customerEmail,
+      accountNumber: passbook.accountNumber,
+      phoneNumber: passbook.phoneNumber,
+      accountType: passbook.accountType,
+      balanceFormatted: passbook.balanceFormatted,
+      entries: passbook.entries,
+    })
   }
 
   return (
-    <div className="space-y-5">
-      {/* Search Form */}
-      <form onSubmit={handleLookup} className="panel p-5 space-y-4">
-        <div className="flex items-center gap-2">
-          <BookOpen size={17} className="text-[#0071E3]" />
-          <h2 className="text-sm font-bold text-[#111827]">
-            Customer Passbook Ledger Lookup
-          </h2>
+    <div className="space-y-6">
+      {/* Search Form (Apple / iOS Style) */}
+      <form
+        onSubmit={handleLookup}
+        className="bg-white rounded-[24px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-4"
+      >
+        <div className="flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-full bg-[#0071E3]/10 text-[#0071E3] flex items-center justify-center">
+            <BookOpen size={15} />
+          </span>
+          <div>
+            <h2 className="text-base font-bold tracking-tight text-[#1D1D1F]">
+              Customer Passbook Ledger Lookup
+            </h2>
+            <p className="text-xs text-[#6E6E73]">
+              Verify account number and registered mobile to inspect full ledger history.
+            </p>
+          </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
           <div className="md:col-span-5">
-            <label className="block section-label mb-1.5">Customer Account Number</label>
+            <label className="block text-xs font-medium text-[#6E6E73] mb-1.5">
+              Customer Account Number
+            </label>
             <input
               type="text"
-              className="input-field font-mono text-sm"
+              className="w-full rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2.5 text-sm text-[#1D1D1F] transition-colors"
               placeholder="e.g. GP01000001"
               value={accountNumber}
               onChange={(e) => setAccountNumber(e.target.value)}
             />
           </div>
           <div className="md:col-span-5">
-            <label className="block section-label mb-1.5">Registered Phone Number</label>
+            <label className="block text-xs font-medium text-[#6E6E73] mb-1.5">
+              Registered Phone Number
+            </label>
             <input
               type="tel"
-              className="input-field font-mono text-sm"
+              className="w-full rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2.5 text-sm text-[#1D1D1F] transition-colors"
               placeholder="Enter registered mobile number"
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
@@ -2110,7 +2207,7 @@ export function BankPassbookLedgerView({ bank }) {
             <button
               type="submit"
               disabled={loading}
-              className="btn-primary w-full py-2.5 text-xs justify-center"
+              className="w-full rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-xs font-semibold py-2.5 px-5 inline-flex items-center justify-center gap-2 transition-colors"
             >
               {loading ? <Spinner size={14} color="white" /> : <Search size={14} />}
               <span>{loading ? 'Loading...' : 'View Passbook'}</span>
@@ -2118,50 +2215,50 @@ export function BankPassbookLedgerView({ bank }) {
           </div>
         </div>
         {error && (
-          <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#DC2626] font-medium">
+          <div className="p-3.5 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#DC2626] font-medium">
             {error}
           </div>
         )}
       </form>
 
-      {/* Passbook Details + Ledger Table */}
+      {/* Passbook Details + Ledger Table (Apple / iOS Style) */}
       {passbook && (
-        <div className="space-y-4">
-          {/* Bank Passbook Header Card */}
-          <div className="panel p-5 bg-gradient-to-r from-[#0B1221] via-[#132242] to-[#1E3A8A] text-white">
+        <div className="space-y-5">
+          {/* Passbook Summary Card */}
+          <div className="bg-white rounded-[24px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04]">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <BankLogoBadge bankName={passbook.bankName || bank?.bankName} size={40} />
+              <div className="flex items-center gap-4">
+                <BankLogoBadge bankName={passbook.bankName || bank?.bankName} size={44} />
                 <div>
-                  <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-white/65">
-                    {passbook.bankName || bank?.bankName} • OFFICIAL PASSBOOK
+                  <p className="text-xs font-medium text-[#6E6E73]">
+                    {passbook.bankName || bank?.bankName} • Official Passbook
                   </p>
-                  <h3 className="text-lg font-bold tracking-tight mt-0.5">
+                  <h3 className="text-xl font-bold tracking-tight text-[#1D1D1F] mt-0.5">
                     {passbook.customerName}
                   </h3>
-                  <p className="text-xs text-white/75 font-mono mt-0.5">
-                    A/C: {passbook.accountNumber} • Ph: {passbook.phoneNumber} • {passbook.accountType}
+                  <p className="text-xs text-[#6E6E73] mt-0.5">
+                    A/C {passbook.accountNumber} • Ph {passbook.phoneNumber} • {passbook.accountType}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-4">
                 <div className="text-right">
-                  <p className="text-[10px] font-mono uppercase tracking-widest text-white/65">
+                  <p className="text-xs font-medium text-[#6E6E73]">
                     Available Balance
                   </p>
-                  <p className="text-2xl font-mono font-bold text-[#34D399]">
+                  <p className="text-2xl font-bold text-[#059669] tabular-nums mt-0.5">
                     {passbook.balanceFormatted}
                   </p>
                 </div>
                 {passbook.entries?.length > 0 && (
                   <button
                     type="button"
-                    onClick={exportCsv}
-                    className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold inline-flex items-center gap-1.5"
+                    onClick={exportPdf}
+                    className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold px-4 py-2 inline-flex items-center gap-1.5 transition-colors"
                   >
                     <Download size={13} />
-                    <span>CSV</span>
+                    <span>Export PDF</span>
                   </button>
                 )}
               </div>
@@ -2169,64 +2266,69 @@ export function BankPassbookLedgerView({ bank }) {
           </div>
 
           {/* Ledger Table */}
-          <div className="panel overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F8FAFC]">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#475569]">
+          <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
+            <div className="px-6 py-4 border-b border-black/[0.06] flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#1D1D1F]">
                 Statement &amp; Payment History ({passbook.entries?.length || 0} entries)
               </span>
-              <span className="text-[11px] text-[#64748B] font-mono">
+              <span className="text-xs text-[#6E6E73]">
                 {passbook.customerEmail}
               </span>
             </div>
 
             {!passbook.entries || passbook.entries.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#64748B]">
+              <div className="p-10 text-center text-sm text-[#6E6E73]">
                 No ledger transactions recorded for this customer account yet.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+              <div className="overflow-x-auto no-scrollbar">
+                <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-[#E5E7EB] bg-[#F8FAFC] text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                      <th className="py-3 px-4">Date &amp; Time</th>
-                      <th className="py-3 px-4">Particulars / Narration</th>
-                      <th className="py-3 px-4">Ref / UTR</th>
-                      <th className="py-3 px-4 text-right">Debit (DR)</th>
-                      <th className="py-3 px-4 text-right">Credit (CR)</th>
-                      <th className="py-3 px-4 text-right">Balance (₹)</th>
+                    <tr className="border-b border-black/[0.06] bg-[#F5F5F7]/60 text-xs font-medium text-[#6E6E73]">
+                      <th className="py-3 px-5">Date &amp; Time</th>
+                      <th className="py-3 px-5">Particulars</th>
+                      <th className="py-3 px-5">Ref / UTR</th>
+                      <th className="py-3 px-5 text-right">Debit</th>
+                      <th className="py-3 px-5 text-right">Credit</th>
+                      <th className="py-3 px-5 text-right">Balance</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F1F5F9]">
-                    {passbook.entries.map((row) => (
-                      <tr key={row.id} className="hover:bg-[#F8FAFC] transition-colors">
-                        <td className="py-3 px-4 font-mono text-[#475569] whitespace-nowrap">
-                          {row.createdAt
-                            ? new Date(row.createdAt).toLocaleString('en-IN', {
+                  <tbody className="divide-y divide-black/[0.06]">
+                    {passbook.entries.map((row) => {
+                      const dir = String(row.direction || '').toUpperCase()
+                      const isCredit = dir === 'CREDIT'
+                      const isDebit = dir === 'DEBIT'
+                      return (
+                        <tr key={row.id} className="hover:bg-[#F5F5F7]/50 transition-colors">
+                          <td className="py-3.5 px-5 text-xs text-[#6E6E73] whitespace-nowrap">
+                            {row.createdAt
+                              ? new Date(row.createdAt).toLocaleString('en-IN', {
                                 day: '2-digit',
                                 month: 'short',
                                 year: 'numeric',
                                 hour: '2-digit',
                                 minute: '2-digit',
                               })
-                            : '—'}
-                        </td>
-                        <td className="py-3 px-4 font-medium text-[#111827] max-w-xs">
-                          {row.particulars || row.entryType}
-                        </td>
-                        <td className="py-3 px-4 font-mono text-[#64748B] whitespace-nowrap">
-                          {row.reference}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-[#DC2626] whitespace-nowrap">
-                          {row.debitInr ? `-₹${row.debitInr}` : '—'}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-[#059669] whitespace-nowrap">
-                          {row.creditInr ? `+₹${row.creditInr}` : '—'}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono font-bold text-[#111827] whitespace-nowrap">
-                          ₹{row.balanceInr}
-                        </td>
-                      </tr>
-                    ))}
+                              : '—'}
+                          </td>
+                          <td className="py-3.5 px-5 text-[13px] font-medium text-[#1D1D1F] max-w-xs">
+                            {row.description || row.type || 'Transaction'}
+                          </td>
+                          <td className="py-3.5 px-5 text-xs text-[#6E6E73] whitespace-nowrap">
+                            {row.referenceId || '—'}
+                          </td>
+                          <td className="py-3.5 px-5 text-right text-[13px] font-semibold text-[#DC2626] tabular-nums whitespace-nowrap">
+                            {isDebit && row.amountFormatted ? `−${row.amountFormatted}` : '—'}
+                          </td>
+                          <td className="py-3.5 px-5 text-right text-[13px] font-semibold text-[#059669] tabular-nums whitespace-nowrap">
+                            {isCredit && row.amountFormatted ? `+${row.amountFormatted}` : '—'}
+                          </td>
+                          <td className="py-3.5 px-5 text-right text-[13px] font-semibold text-[#1D1D1F] tabular-nums whitespace-nowrap">
+                            {row.balanceAfterFormatted || '—'}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -12,6 +12,7 @@ public record UpiContactResponse(
         String bankName,
         boolean accountActive,
         String lastMessage,
-        Instant lastActivityAt
+        Instant lastActivityAt,
+        String avatarUrl
 ) {
 }

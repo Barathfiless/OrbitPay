@@ -21,6 +21,7 @@ import {
   ArrowDownLeft,
   ArrowRight,
   ChevronRight,
+  ChevronLeft,
   ChevronDown,
   Check,
   Copy,
@@ -37,6 +38,7 @@ import BankingLoader from '../components/BankingLoader.jsx'
 import PhotoUploadField from '../components/PhotoUploadField.jsx'
 import DocumentUploadField from '../components/DocumentUploadField.jsx'
 import { lookupIndianPincode } from '../utils/pincodeLookup.js'
+import { exportLedgerPdf } from '../utils/ledgerPdf.js'
 import GpayUpiView from '../components/GpayUpiView.jsx'
 import BankLogoBadge from '../components/BankLogoBadge.jsx'
 import Spinner from '../components/Spinner.jsx'
@@ -45,6 +47,7 @@ import {
   getApprovedBanks,
   applyForBankAccount,
   getMyBankRequests,
+  getMyVirtualCards,
   getMyWallet,
   addTestFunds,
   getLedgerStatement,
@@ -53,6 +56,9 @@ import {
   getMyProfile,
   updateMyProfile,
   setUserPin,
+  setSecurityPin,
+  verifySecurityPin,
+  setAtmPin,
   changePassword,
   getMyUpiProfile,
 } from '../api/customer'
@@ -98,7 +104,7 @@ function formatDateTime(iso) {
   })
 }
 
-function Orbit3DCard({ primaryAccount, profile, showCardSecrets }) {
+function Orbit3DCard({ primaryAccount, virtualCard, profile, showCardSecrets }) {
   const cardRef = useRef(null)
   const glareRef = useRef(null)
   const stateRef = useRef({
@@ -197,7 +203,11 @@ function Orbit3DCard({ primaryAccount, profile, showCardSecrets }) {
       onPointerCancel={handlePointerUpOrLeave}
       onPointerLeave={handlePointerUpOrLeave}
       style={{ transformStyle: 'preserve-3d', willChange: 'transform' }}
-      className="relative overflow-hidden select-none cursor-grab active:cursor-grabbing rounded-2xl p-5 bg-gradient-to-br from-[#1C1C1E] via-[#111113] to-[#000000] text-white shadow-[0_18px_40px_rgba(0,0,0,0.22)] flex flex-col justify-between aspect-[1.68/1] w-full max-w-[390px] mx-auto"
+      className={`relative overflow-hidden select-none cursor-grab active:cursor-grabbing rounded-2xl p-5 text-white shadow-[0_18px_40px_rgba(0,0,0,0.22)] flex flex-col justify-between aspect-[1.68/1] w-full max-w-[390px] mx-auto transition-colors ${
+        virtualCard?.status === 'FROZEN'
+          ? 'bg-gradient-to-br from-[#3A3A3C] via-[#2C2C2E] to-[#1C1C1E]'
+          : 'bg-gradient-to-br from-[#1C1C1E] via-[#111113] to-[#000000]'
+      }`}
     >
       <div
         ref={glareRef}
@@ -207,9 +217,16 @@ function Orbit3DCard({ primaryAccount, profile, showCardSecrets }) {
 
       <div className="flex items-center justify-between relative z-20">
         <span className="text-sm font-semibold tracking-tight">OrbitPay</span>
-        <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-white/70">
-          {primaryAccount?.bankName || 'ORBITPAY PRIVATE'}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-white/70 truncate max-w-[170px]">
+            {virtualCard?.bankName || primaryAccount?.bankName || 'ORBITPAY PRIVATE'}
+          </span>
+          {virtualCard?.network && (
+            <span className="px-2 py-0.5 rounded bg-white/10 border border-white/20 text-[10px] font-semibold">
+              {virtualCard.network}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="flex items-center gap-2.5 my-2 relative z-20">
@@ -218,13 +235,17 @@ function Orbit3DCard({ primaryAccount, profile, showCardSecrets }) {
       </div>
 
       <p className="font-mono text-base sm:text-lg tracking-[0.18em] font-semibold relative z-20">
-        {showCardSecrets
-          ? primaryAccount?.accountNumber
-            ? primaryAccount.accountNumber.replace(/(.{4})/g, '$1  ').trim()
-            : 'Not issued yet'
-          : primaryAccount?.accountNumber
-            ? `••••  ••••  ${primaryAccount.accountNumber.slice(-4)}`
-            : '••••  ••••  ••••  ••••'}
+        {virtualCard?.cardNumber
+          ? showCardSecrets
+            ? virtualCard.cardNumber.replace(/[^0-9]/g, '').replace(/(.{4})/g, '$1 ').trim()
+            : `••••  ••••  ••••  ${virtualCard.cardNumber.slice(-4)}`
+          : showCardSecrets
+            ? primaryAccount?.accountNumber
+              ? primaryAccount.accountNumber.replace(/(.{4})/g, '$1  ').trim()
+              : 'Not issued yet'
+            : primaryAccount?.accountNumber
+              ? `••••  ••••  ${primaryAccount.accountNumber.slice(-4)}`
+              : '••••  ••••  ••••  ••••'}
       </p>
 
       <div className="flex items-end justify-between pt-2 border-t border-white/10 text-xs relative z-20">
@@ -233,7 +254,7 @@ function Orbit3DCard({ primaryAccount, profile, showCardSecrets }) {
             Cardholder
           </p>
           <p className="font-semibold mt-0.5 truncate max-w-[180px]">
-            {profile?.displayName || 'Account Holder'}
+            {virtualCard?.cardHolderName || profile?.displayName || 'Account Holder'}
           </p>
         </div>
         <div className="flex items-end gap-5">
@@ -241,13 +262,19 @@ function Orbit3DCard({ primaryAccount, profile, showCardSecrets }) {
             <p className="text-[9px] font-mono uppercase tracking-widest text-white/50">
               EXP
             </p>
-            <p className="font-mono font-semibold mt-0.5">--/--</p>
+            <p className="font-mono font-semibold mt-0.5">
+              {virtualCard?.expiryMonth && virtualCard?.expiryYear
+                ? `${virtualCard.expiryMonth}/${String(virtualCard.expiryYear).slice(-2)}`
+                : '--/--'}
+            </p>
           </div>
           <div>
             <p className="text-[9px] font-mono uppercase tracking-widest text-white/50">
               CVV
             </p>
-            <p className="font-mono font-semibold mt-0.5">•••</p>
+            <p className="font-mono font-semibold mt-0.5">
+              {showCardSecrets && virtualCard?.cvv ? virtualCard.cvv : '•••'}
+            </p>
           </div>
         </div>
       </div>
@@ -587,6 +614,11 @@ export default function CustomerDashboard() {
   const [expandedRequest, setExpandedRequest] = useState(null)
 
   // Settings form state
+  const [isEditingSettings, setIsEditingSettings] = useState(false)
+  const [showEditPinModal, setShowEditPinModal] = useState(false)
+  const [editUnlockPin, setEditUnlockPin] = useState('')
+  const [verifyingUnlockPin, setVerifyingUnlockPin] = useState(false)
+
   const [editName, setEditName] = useState('')
   const [editPhone, setEditPhone] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
@@ -595,6 +627,14 @@ export default function CustomerDashboard() {
   const [newPin, setNewPin] = useState('')
   const [savingPin, setSavingPin] = useState(false)
 
+  const [oldSecurityPin, setOldSecurityPin] = useState('')
+  const [newSecurityPin, setNewSecurityPin] = useState('')
+  const [savingSecurityPin, setSavingSecurityPin] = useState(false)
+
+  const [oldAtmPin, setOldAtmPin] = useState('')
+  const [newAtmPin, setNewAtmPin] = useState('')
+  const [savingAtmPin, setSavingAtmPin] = useState(false)
+
   const [oldPass, setOldPass] = useState('')
   const [newPass, setNewPass] = useState('')
   const [savingPass, setSavingPass] = useState(false)
@@ -602,18 +642,21 @@ export default function CustomerDashboard() {
   // Faucet
   const [addingFunds, setAddingFunds] = useState(false)
   const [exportingCsv, setExportingCsv] = useState(false)
+  const [virtualCards, setVirtualCards] = useState([])
 
   const loadData = useCallback(async (silent = false) => {
     if (silent) setRefreshing(true)
     else setLoading(true)
     try {
-      const [prof, wlt, banks, reqs, upi] = await Promise.all([
+      const [prof, wlt, banks, reqs, upi, cards] = await Promise.all([
         getMyProfile(),
         getMyWallet(),
         getApprovedBanks(),
         getMyBankRequests(),
         getMyUpiProfile().catch(() => ({ registered: false, profile: null })),
+        getMyVirtualCards().catch(() => []),
       ])
+      setVirtualCards(Array.isArray(cards) ? cards : [])
       setProfile(prof)
       setEditName(prof?.displayName || '')
       setEditPhone(prof?.phoneNumber || '')
@@ -741,18 +784,23 @@ export default function CustomerDashboard() {
   const handleDownloadStatement = async () => {
     setExportingCsv(true)
     try {
-      const blob = await exportLedgerCsv()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `orbitpay_mini_statement_${wallet?.id || 'account'}.csv`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-      toast.success('Statement CSV downloaded')
+      const bankMatch = approvedBanks.find(
+        (b) => b.id === primaryAccount?.bankId || b.bankName === primaryAccount?.bankName
+      )
+      await exportLedgerPdf({
+        bankName: primaryAccount?.bankName || 'STATE BANK OF INDIA',
+        bankLogo: primaryAccount?.bankLogo || bankMatch?.bankLogo || '',
+        customerName: profile?.displayName || 'Customer',
+        customerEmail: profile?.email || '',
+        accountNumber: primaryAccount?.accountNumber || profile?.paymentId || '',
+        phoneNumber: profile?.phoneNumber || upiProfile?.phoneNumber || '',
+        accountType: 'Savings Account',
+        balanceFormatted: wallet?.formattedBalance || '₹0.00',
+        entries: statementEntries,
+      })
+      toast.success('PDF statement downloaded')
     } catch {
-      toast.error('Failed to export CSV statement')
+      toast.error('Failed to generate PDF statement')
     } finally {
       setExportingCsv(false)
     }
@@ -760,15 +808,20 @@ export default function CustomerDashboard() {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault()
-    if (!editName.trim() || editName.trim().length < 2) {
+    const lockedName = profile?.displayName?.trim()
+    const lockedPhone = (profile?.phoneNumber || upiProfile?.phoneNumber || '').trim()
+    const nextName = lockedName || editName.trim()
+    const nextPhone = lockedPhone || editPhone.trim()
+
+    if (!nextName || nextName.length < 2) {
       toast.error('Enter your display name (min 2 characters)')
       return
     }
     setSavingProfile(true)
     try {
       const updated = await updateMyProfile({
-        displayName: editName.trim(),
-        phoneNumber: editPhone.trim(),
+        displayName: nextName,
+        phoneNumber: nextPhone,
       })
       setProfile(updated)
       toast.success('Profile and linked mobile number updated')
@@ -782,24 +835,109 @@ export default function CustomerDashboard() {
   const handleSavePin = async (e) => {
     e.preventDefault()
     if (profile?.pinSet && !/^\d{4,6}$/.test(oldPin)) {
-      toast.error('Enter your current 4-6 digit PIN')
+      toast.error('Enter your current 4 or 6 digit UPI PIN')
       return
     }
-    if (!/^\d{4,6}$/.test(newPin)) {
-      toast.error('New PIN must be 4 to 6 numeric digits')
+    if (!/^(\d{4}|\d{6})$/.test(newPin)) {
+      toast.error('UPI Payments PIN must be 4 or 6 numeric digits')
       return
     }
     setSavingPin(true)
     try {
       await setUserPin(newPin, profile?.pinSet ? oldPin : null)
-      toast.success(profile?.pinSet ? 'Transaction PIN updated' : 'Transaction PIN set')
+      toast.success(profile?.pinSet ? 'UPI Payments PIN updated' : 'UPI Payments PIN set')
       setOldPin('')
       setNewPin('')
       loadData(true)
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to update PIN')
+      toast.error(err.response?.data?.message || 'Failed to update UPI PIN')
     } finally {
       setSavingPin(false)
+    }
+  }
+
+  const handleSaveSecurityPin = async (e) => {
+    e.preventDefault()
+    if (profile?.securityPinSet && !/^(\d{4}|\d{6})$/.test(oldSecurityPin)) {
+      toast.error('Enter your current 4 or 6 digit Account Security PIN')
+      return
+    }
+    if (!/^(\d{4}|\d{6})$/.test(newSecurityPin)) {
+      toast.error('Account Security PIN must be 4 or 6 numeric digits')
+      return
+    }
+    setSavingSecurityPin(true)
+    try {
+      await setSecurityPin(newSecurityPin, profile?.securityPinSet ? oldSecurityPin : null)
+      toast.success(
+        profile?.securityPinSet
+          ? 'Account Security PIN updated'
+          : 'Account Security PIN set'
+      )
+      setOldSecurityPin('')
+      setNewSecurityPin('')
+      loadData(true)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update Account Security PIN')
+    } finally {
+      setSavingSecurityPin(false)
+    }
+  }
+
+  const handleSaveAtmPin = async (e) => {
+    e.preventDefault()
+    if (profile?.atmPinSet && !/^\d{4}$/.test(oldAtmPin)) {
+      toast.error('Enter your current 4-digit ATM Card PIN')
+      return
+    }
+    if (!/^\d{4}$/.test(newAtmPin)) {
+      toast.error('ATM Card PIN must be exactly 4 numeric digits')
+      return
+    }
+    setSavingAtmPin(true)
+    try {
+      await setAtmPin(newAtmPin, profile?.atmPinSet ? oldAtmPin : null)
+      toast.success(profile?.atmPinSet ? 'ATM Card PIN updated' : 'ATM Card PIN set')
+      setOldAtmPin('')
+      setNewAtmPin('')
+      loadData(true)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update ATM Card PIN')
+    } finally {
+      setSavingAtmPin(false)
+    }
+  }
+
+  const handleToggleSettingsEdit = () => {
+    if (isEditingSettings) {
+      setIsEditingSettings(false)
+      return
+    }
+    if (profile?.securityPinSet) {
+      setEditUnlockPin('')
+      setShowEditPinModal(true)
+    } else {
+      setIsEditingSettings(true)
+    }
+  }
+
+  const handleVerifyUnlockPin = async (e) => {
+    e.preventDefault()
+    if (!/^(\d{4}|\d{6})$/.test(editUnlockPin)) {
+      toast.error('Enter your 4 or 6 digit Account Security PIN')
+      return
+    }
+    setVerifyingUnlockPin(true)
+    try {
+      await verifySecurityPin(editUnlockPin)
+      setShowEditPinModal(false)
+      setEditUnlockPin('')
+      setIsEditingSettings(true)
+      toast.success('Settings unlocked for editing')
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Incorrect Account Security PIN')
+    } finally {
+      setVerifyingUnlockPin(false)
     }
   }
 
@@ -864,6 +1002,19 @@ export default function CustomerDashboard() {
             selectedBank ? 'max-w-[1360px]' : 'max-w-6xl'
           }`}
         >
+          <div className="flex items-center justify-between gap-4">
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-1.5 transition-colors"
+            >
+              <span className="w-5 h-5 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                <ChevronLeft size={12} strokeWidth={2.4} />
+              </span>
+              <span>Back to Login</span>
+            </button>
+          </div>
+
           <div className="space-y-1 text-center">
             <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
               Open Your First Bank Account.
@@ -1138,7 +1289,7 @@ export default function CustomerDashboard() {
                   <span className="w-6 h-6 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
                     {exportingCsv ? <Spinner size={12} color="white" /> : <Download size={12} strokeWidth={2.2} />}
                   </span>
-                  <span>Download CSV Statement</span>
+                  <span>Download PDF Statement</span>
                 </button>
               ) : (
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -1171,7 +1322,19 @@ export default function CustomerDashboard() {
           ) : null}
 
           {/* ─── 1. HOME (APPLE.COM HERO CARDS + KPIS) ─────────────────────────── */}
-          {activeNav === 'home' && (
+          {activeNav === 'home' && (() => {
+            const primaryCard =
+              virtualCards.find(
+                (c) =>
+                  c.bankAccountRequestId === primaryAccount?.id ||
+                  c.accountNumber === primaryAccount?.accountNumber
+              ) ||
+              virtualCards[0] ||
+              null
+            const isCardFrozen =
+              primaryCard?.status === 'FROZEN' || wallet?.status === 'FROZEN'
+
+            return (
             <div className="space-y-6">
               {/* Apple-Style 2-Column Hero Cards */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -1181,8 +1344,16 @@ export default function CustomerDashboard() {
                     <span className="text-xs font-semibold text-[#6E6E73]">
                       OrbitPay Virtual Card
                     </span>
-                    <span className="text-xs font-semibold text-[#059669]">
-                      {primaryAccount ? 'Active' : 'Wallet Ready'}
+                    <span
+                      className={`text-xs font-semibold ${
+                        isCardFrozen ? 'text-[#0071E3]' : 'text-[#059669]'
+                      }`}
+                    >
+                      {isCardFrozen
+                        ? 'Frozen'
+                        : primaryAccount
+                          ? 'Active'
+                          : 'Wallet Ready'}
                     </span>
                   </div>
 
@@ -1190,6 +1361,7 @@ export default function CustomerDashboard() {
                   <div className="py-1">
                     <Orbit3DCard
                       primaryAccount={primaryAccount}
+                      virtualCard={primaryCard}
                       profile={profile}
                       showCardSecrets={showCardSecrets}
                     />
@@ -1235,7 +1407,19 @@ export default function CustomerDashboard() {
                     </span>
                   </div>
 
-                  <div className="flex flex-col items-center text-center space-y-2 py-4">
+                  <div className="flex flex-col items-center text-center space-y-3 py-4">
+                    <BankLogoBadge
+                      bankName={primaryAccount?.bankName || 'OrbitPay Workspace'}
+                      bankLogo={
+                        primaryAccount?.bankLogo ||
+                        approvedBanks.find(
+                          (b) =>
+                            b.id === primaryAccount?.bankId ||
+                            b.bankName === primaryAccount?.bankName
+                        )?.bankLogo
+                      }
+                      size={56}
+                    />
                     <p className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#1D1D1F]">
                       {primaryAccount?.bankName || 'OrbitPay Workspace'}
                     </p>
@@ -1280,94 +1464,6 @@ export default function CustomerDashboard() {
                     </div>
                   </div>
                 </div>
-              </div>
-
-              {/* Available Partner Banks (Approved by Admin — Click a Bank to Create Account) */}
-              <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
-                <div className="px-6 py-4 border-b border-black/[0.06] flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold text-[#6E6E73]">
-                      Available Partner Banks
-                    </p>
-                    <p className="text-xs text-[#86868B] mt-0.5">
-                      Select any Admin-approved bank below to open its account creation form.
-                    </p>
-                  </div>
-                  <span className="text-xs font-medium text-[#6E6E73]">
-                    {approvedBanks.length} available
-                  </span>
-                </div>
-                {approvedBanks.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-[#6E6E73]">
-                    No approved banks are published yet.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-black/[0.06]">
-                    {approvedBanks.map((bank) => {
-                      const existing = myRequests.find(
-                        (r) =>
-                          r.bankId === bank.id &&
-                          (r.status === 'PENDING' || r.status === 'APPROVED')
-                      )
-                      const canApply = !existing
-                      return (
-                        <div
-                          key={bank.id}
-                          onClick={() => canApply && handleOpenApply(bank)}
-                          className={`p-5 sm:px-6 flex flex-wrap items-center justify-between gap-4 transition-colors ${
-                            canApply
-                              ? 'cursor-pointer hover:bg-[#F5F5F7]/70'
-                              : 'hover:bg-[#F5F5F7]/40'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3.5 min-w-0">
-                            <BankLogoBadge bankName={bank.bankName} bankLogo={bank.bankLogo} size={40} />
-                            <div className="space-y-0.5 min-w-0">
-                              <h3 className="text-base sm:text-lg font-bold text-[#1D1D1F]">
-                                {bank.bankName}
-                              </h3>
-                              <p className="text-xs sm:text-sm text-[#6E6E73] truncate max-w-2xl">
-                                {bank.organizationEmail}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div>
-                            {existing?.status === 'APPROVED' ? (
-                              <span className="inline-flex items-center gap-2 rounded-full bg-[#ECECEE] text-[#1D1D1F] pl-2 pr-4 py-1.5 text-xs font-semibold">
-                                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
-                                  <CheckCircle2 size={12} strokeWidth={2.2} />
-                                </span>
-                                <span>Active</span>
-                              </span>
-                            ) : existing?.status === 'PENDING' ? (
-                              <span className="inline-flex items-center gap-2 rounded-full bg-[#ECECEE] text-[#1D1D1F] pl-2 pr-4 py-1.5 text-xs font-semibold">
-                                <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
-                                  <Clock size={12} strokeWidth={2.2} />
-                                </span>
-                                <span>Pending Review</span>
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleOpenApply(bank)
-                                }}
-                                className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
-                              >
-                                <span className="w-6 h-6 rounded-full border-[1.5px] border-white/85 flex items-center justify-center">
-                                  <Plus size={12} strokeWidth={2.4} />
-                                </span>
-                                <span>Open Account</span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
               </div>
 
               {/* Summary KPIs */}
@@ -1592,7 +1688,8 @@ export default function CustomerDashboard() {
                 )}
               </div>
             </div>
-          )}
+            )
+          })()}
 
           {/* ─── 2. UPI (GPAY WORKSPACE + FIRST-TIME CREATOR) ───────────────── */}
           {activeNav === 'upi' && (
@@ -1606,9 +1703,9 @@ export default function CustomerDashboard() {
             />
           )}
 
-          {/* ─── 3. MINI STATEMENTS (APPLE-STYLE STATEMENT LIST) ──────────────── */}
+          {/* ─── 3. MINI STATEMENTS (APPLE / iOS WALLET STYLE) ──────────────── */}
           {activeNav === 'statements' && (
-            <div className="space-y-5">
+            <div className="space-y-5 max-w-4xl mx-auto">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#E8E8ED]/80">
                   {[
@@ -1651,19 +1748,37 @@ export default function CustomerDashboard() {
                   <div className="divide-y divide-black/[0.06]">
                     {filteredStatements.map((entry) => {
                       const isCredit = entry.direction === 'CREDIT'
+                      const typeLabel = String(entry.type || '')
+                        .toLowerCase()
+                        .replace(/_/g, ' ')
+                        .replace(/\b\w/g, (c) => c.toUpperCase())
                       return (
                         <div
                           key={entry.id}
                           className="px-6 py-4 flex items-center justify-between gap-4 hover:bg-[#F5F5F7]/60 transition-colors"
                         >
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#1D1D1F] truncate">
-                              {entry.description || entry.type}
-                            </p>
-                            <p className="text-xs text-[#6E6E73] font-mono mt-0.5">
-                              {formatDateTime(entry.createdAt)} • {entry.referenceType} #
-                              {entry.referenceId || entry.transactionId}
-                            </p>
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span
+                              className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                                isCredit
+                                  ? 'bg-[#ECFDF5] text-[#059669]'
+                                  : 'bg-[#F5F5F7] text-[#1D1D1F]'
+                              }`}
+                            >
+                              {isCredit ? (
+                                <ArrowDownLeft size={16} strokeWidth={2.2} />
+                              ) : (
+                                <ArrowUpRight size={16} strokeWidth={2.2} />
+                              )}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#1D1D1F] truncate">
+                                {entry.description || typeLabel}
+                              </p>
+                              <p className="text-xs text-[#6E6E73] mt-0.5">
+                                {formatDateTime(entry.createdAt)} • Ref #{entry.referenceId || entry.transactionId}
+                              </p>
+                            </div>
                           </div>
                           <div className="text-right flex-shrink-0">
                             <p
@@ -1674,8 +1789,8 @@ export default function CustomerDashboard() {
                               {isCredit ? '+' : '−'}
                               {entry.formattedAmount}
                             </p>
-                            <p className="text-[11px] text-[#6E6E73] font-mono mt-0.5">
-                              {entry.type}
+                            <p className="text-[11px] font-medium text-[#6E6E73] mt-0.5">
+                              {typeLabel}
                             </p>
                           </div>
                         </div>
@@ -1687,102 +1802,114 @@ export default function CustomerDashboard() {
             </div>
           )}
 
-          {/* ─── 4. ACCOUNT DETAILS ───────────────────────────────────────────── */}
+          {/* ─── 4. ACCOUNT DETAILS (APPLE / iOS GROUPED LIST) ──────────────── */}
           {activeNav === 'account_details' && (
-            <div className="space-y-6">
-              {/* Primary Wallet & Customer Info (Apple.com Style) */}
-              <div className="bg-white rounded-[24px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/[0.06] pb-4">
+            <div className="space-y-7 max-w-4xl mx-auto">
+              {/* Group 1: OrbitPay Digital Account Summary */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between px-1 gap-3">
                   <div>
-                    <h2 className="text-xl font-bold tracking-tight text-[#1D1D1F]">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
                       OrbitPay Digital Account Summary
-                    </h2>
-                    <p className="text-sm text-[#6E6E73] mt-0.5">
+                    </p>
+                    <p className="text-[11px] text-[#86868B] mt-0.5">
                       Verified identity, settlement wallet ID, and transaction limits.
                     </p>
                   </div>
                   <StatusTag status={wallet?.status || 'ACTIVE'} />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-xs font-semibold text-[#6E6E73]">
-                      Account Holder
-                    </p>
-                    <p className="text-base font-bold text-[#1D1D1F] mt-1">
-                      {profile?.displayName}
-                    </p>
+                <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden">
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Account Holder</span>
+                    <span className="font-semibold text-[#1D1D1F] text-right">
+                      {profile?.displayName || '—'}
+                    </span>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-xs font-semibold text-[#6E6E73]">
-                      Registered Email
-                    </p>
-                    <p className="text-base font-medium text-[#1D1D1F] mt-1">
-                      {profile?.email}
-                    </p>
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Registered Email</span>
+                    <span className="font-medium text-[#1D1D1F] text-right">
+                      {profile?.email || '—'}
+                    </span>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-xs font-semibold text-[#6E6E73]">
-                      Linked Mobile Number
-                    </p>
-                    <p className="text-base font-semibold text-[#1D1D1F] mt-1">
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Linked Mobile Number</span>
+                    <span className="font-medium text-[#1D1D1F] text-right">
                       {profile?.phoneNumber || upiProfile?.phoneNumber || 'Not linked yet'}
-                    </p>
+                    </span>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-xs font-semibold text-[#6E6E73]">
-                      OrbitPay Payment ID
-                    </p>
-                    <p className="text-base font-medium text-[#0071E3] mt-1">
-                      {profile?.paymentId}
-                    </p>
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">OrbitPay Payment ID</span>
+                    <span className="font-medium text-[#0071E3] text-right">
+                      {profile?.paymentId || '—'}
+                    </span>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-xs font-semibold text-[#6E6E73]">
-                      Active UPI ID
-                    </p>
-                    <p className="text-base font-medium text-[#1D1D1F] mt-1">
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Active UPI ID</span>
+                    <span
+                      className={`font-medium text-right ${
+                        upiProfile?.upiId ? 'text-[#059669]' : 'text-[#6E6E73]'
+                      }`}
+                    >
                       {upiProfile?.upiId || 'Not created yet'}
-                    </p>
+                    </span>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-xs font-semibold text-[#6E6E73]">
-                      Available Wallet Balance
-                    </p>
-                    <p className="text-xl font-bold text-[#1D1D1F] mt-1 tabular-nums">
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Available Wallet Balance</span>
+                    <span className="font-semibold text-[#1D1D1F] tabular-nums text-right">
                       {wallet?.formattedBalance || '₹0.00'}
-                    </p>
+                    </span>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-xs font-semibold text-[#6E6E73]">
-                      Per-Transaction Limit
-                    </p>
-                    <p className="text-base font-semibold text-[#1D1D1F] mt-1 tabular-nums">
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Per-Transaction Limit</span>
+                    <span className="font-semibold text-[#1D1D1F] tabular-nums text-right">
                       ₹{((wallet?.perTxnLimitMinor || 0) / 100).toLocaleString('en-IN')}
-                    </p>
+                    </span>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-xs font-semibold text-[#6E6E73]">
-                      Daily Settlement Limit
-                    </p>
-                    <p className="text-base font-semibold text-[#1D1D1F] mt-1 tabular-nums">
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Daily Settlement Limit</span>
+                    <span className="font-semibold text-[#1D1D1F] tabular-nums text-right">
                       ₹{((wallet?.dailyLimitMinor || 0) / 100).toLocaleString('en-IN')}
-                    </p>
+                    </span>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[#F5F5F7]">
-                    <p className="text-xs font-semibold text-[#6E6E73]">
-                      Transaction PIN Status
-                    </p>
-                    <p className="text-base font-semibold text-[#1D1D1F] mt-1">
-                      {profile?.pinSet ? 'Configured' : 'Not Set'}
-                    </p>
+                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                    <span className="text-[#6E6E73]">Security PINs</span>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          profile?.securityPinSet
+                            ? 'bg-[#ECFDF5] text-[#059669]'
+                            : 'bg-[#F5F5F7] text-[#6E6E73]'
+                        }`}
+                      >
+                        Portal: {profile?.securityPinSet ? 'Set' : 'Not Set'}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          profile?.atmPinSet
+                            ? 'bg-[#ECFDF5] text-[#059669]'
+                            : 'bg-[#F5F5F7] text-[#6E6E73]'
+                        }`}
+                      >
+                        ATM: {profile?.atmPinSet ? 'Set' : 'Not Set'}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          profile?.pinSet
+                            ? 'bg-[#ECFDF5] text-[#059669]'
+                            : 'bg-[#F5F5F7] text-[#6E6E73]'
+                        }`}
+                      >
+                        UPI: {profile?.pinSet ? 'Set' : 'Not Set'}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Linked Bank Accounts & Submitted KYC Details */}
-              <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
-                <div className="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between">
+              {/* Group 2: Bank Accounts & Submitted KYC Records */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between px-1 gap-3">
                   <p className="text-xs font-semibold text-[#6E6E73]">
                     Bank Accounts &amp; Submitted KYC Records
                   </p>
@@ -1791,317 +1918,576 @@ export default function CustomerDashboard() {
                   </span>
                 </div>
 
-                {myRequests.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-[#6E6E73]">
-                    No bank account applications found. Visit Home to open an account with a partner bank.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-black/[0.06]">
-                    {myRequests.map((req) => (
-                      <div key={req.id} className="p-6 space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            <h3 className="text-lg font-bold text-[#1D1D1F]">
-                              {req.bankName}
-                            </h3>
-                            <StatusTag status={req.status} />
-                            {req.accountNumber && (
-                              <span className="rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-1 text-xs font-mono font-semibold">
-                                A/C {req.accountNumber}
-                              </span>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedRequest(expandedRequest === req.id ? null : req.id)
-                            }
-                            className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors"
-                          >
-                            <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
-                              {expandedRequest === req.id ? (
-                                <EyeOff size={11} strokeWidth={2.2} />
-                              ) : (
-                                <Eye size={11} strokeWidth={2.2} />
-                              )}
-                            </span>
-                            <span>
-                              {expandedRequest === req.id ? 'Hide KYC Fields' : 'View KYC Fields'}
-                            </span>
-                          </button>
-                        </div>
-
-                        <p className="text-xs text-[#6E6E73]">
-                          Submitted on {formatDateTime(req.createdAt)}
-                          {req.reviewedAt ? ` • Reviewed on ${formatDateTime(req.reviewedAt)}` : ''}
-                        </p>
-
-                        {expandedRequest === req.id && req.formData && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
-                            {Object.entries(req.formData).map(([key, val]) => {
-                              const isImg =
-                                typeof val === 'string' && val.startsWith('data:image/')
-                              return (
-                                <div
-                                  key={key}
-                                  className="p-3.5 rounded-2xl bg-[#F5F5F7]"
-                                >
-                                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
-                                    {key.replace(/_/g, ' ')}
-                                  </p>
-                                  {isImg ? (
-                                    <img
-                                      src={val}
-                                      alt={key}
-                                      className="mt-2 h-24 w-36 object-cover rounded-xl border border-black/[0.06]"
-                                    />
-                                  ) : (
-                                    <p className="text-sm font-medium text-[#1D1D1F] mt-1 break-words">
-                                      {String(val || '—')}
-                                    </p>
+                <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] overflow-hidden">
+                  {myRequests.length === 0 ? (
+                    <div className="p-8 text-center text-sm text-[#6E6E73]">
+                      No bank account applications found. Visit Home to open an account with a partner bank.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-black/[0.06]">
+                      {myRequests.map((req) => (
+                        <div key={req.id} className="px-6 py-5 space-y-4">
+                          <div className="flex flex-wrap items-center justify-between gap-4">
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <BankLogoBadge bankName={req.bankName} bankLogo={req.bankLogo} size={40} />
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h3 className="text-base font-bold text-[#1D1D1F]">
+                                    {req.bankName}
+                                  </h3>
+                                  <StatusTag status={req.status} />
+                                  {req.accountNumber && (
+                                    <span className="rounded-full bg-[#F5F5F7] text-[#1D1D1F] px-3 py-0.5 text-xs font-mono font-semibold">
+                                      A/C {req.accountNumber}
+                                    </span>
                                   )}
                                 </div>
-                              )
-                            })}
+                                <p className="text-xs text-[#6E6E73]">
+                                  Submitted on {formatDateTime(req.createdAt)}
+                                  {req.reviewedAt ? ` • Reviewed on ${formatDateTime(req.reviewedAt)}` : ''}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedRequest(expandedRequest === req.id ? null : req.id)
+                              }
+                              className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold pl-2 pr-4 py-1.5 inline-flex items-center gap-2 transition-colors flex-shrink-0"
+                            >
+                              <span className="w-6 h-6 rounded-full border-[1.5px] border-[#1D1D1F]/75 flex items-center justify-center">
+                                {expandedRequest === req.id ? (
+                                  <EyeOff size={11} strokeWidth={2.2} />
+                                ) : (
+                                  <Eye size={11} strokeWidth={2.2} />
+                                )}
+                              </span>
+                              <span>
+                                {expandedRequest === req.id ? 'Hide KYC Fields' : 'View KYC Fields'}
+                              </span>
+                            </button>
                           </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+
+                          {expandedRequest === req.id && req.formData && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                              {Object.entries(req.formData).map(([key, val]) => {
+                                const isImg =
+                                  typeof val === 'string' && val.startsWith('data:image/')
+                                return (
+                                  <div
+                                    key={key}
+                                    className="px-4 py-3 rounded-2xl bg-[#F5F5F7]"
+                                  >
+                                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
+                                      {key.replace(/_/g, ' ')}
+                                    </p>
+                                    {isImg ? (
+                                      <img
+                                        src={val}
+                                        alt={key}
+                                        className="mt-2 h-24 w-36 object-cover rounded-xl border border-black/[0.06]"
+                                      />
+                                    ) : (
+                                      <p className="text-sm font-medium text-[#1D1D1F] mt-1 break-words">
+                                        {String(val || '—')}
+                                      </p>
+                                    )}
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}
 
           {/* ─── 5. SETTINGS (APPLE GROUPED LIST, NORMAL TEXT STYLE) ─────────── */}
-          {activeNav === 'settings' && (
-            <div className="space-y-7 max-w-4xl">
-              {/* Group 1: OrbitPay Digital Account Summary */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between px-1">
-                  <p className="text-xs font-semibold text-[#6E6E73]">
-                    OrbitPay Digital Account Summary
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setActiveNav('account_details')}
-                    className="text-xs font-semibold text-[#0071E3] hover:underline"
-                  >
-                    View Account Details
-                  </button>
-                </div>
+          {activeNav === 'settings' && (() => {
+            const isNameLocked = Boolean(profile?.displayName?.trim())
+            const currentPhone = (profile?.phoneNumber || upiProfile?.phoneNumber || '').trim()
+            const isPhoneLocked = Boolean(currentPhone)
 
-                <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden">
-                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                    <span className="text-[#6E6E73]">Account Holder</span>
-                    <span className="font-semibold text-[#1D1D1F]">{profile?.displayName || '—'}</span>
-                  </div>
-                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                    <span className="text-[#6E6E73]">Registered Email</span>
-                    <span className="font-medium text-[#1D1D1F]">{profile?.email || '—'}</span>
-                  </div>
-                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                    <span className="text-[#6E6E73]">Linked Mobile Number</span>
-                    <span className="font-medium text-[#1D1D1F]">
-                      {profile?.phoneNumber || upiProfile?.phoneNumber || 'Not linked yet'}
-                    </span>
-                  </div>
-                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                    <span className="text-[#6E6E73]">OrbitPay Payment ID</span>
-                    <span className="font-medium text-[#0071E3]">{profile?.paymentId || '—'}</span>
-                  </div>
-                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                    <span className="text-[#6E6E73]">Active UPI ID</span>
-                    <span className="font-medium text-[#059669]">
-                      {upiProfile?.upiId || 'Not created yet'}
-                    </span>
-                  </div>
-                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                    <span className="text-[#6E6E73]">Available Wallet Balance</span>
-                    <span className="font-semibold text-[#1D1D1F] tabular-nums">
-                      {wallet?.formattedBalance || '₹0.00'}
-                    </span>
-                  </div>
-                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                    <span className="text-[#6E6E73]">Per-Transaction Limit</span>
-                    <span className="font-semibold text-[#1D1D1F] tabular-nums">
-                      ₹{((wallet?.perTxnLimitMinor || 0) / 100).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
-                    <span className="text-[#6E6E73]">Daily Settlement Limit</span>
-                    <span className="font-semibold text-[#1D1D1F] tabular-nums">
-                      ₹{((wallet?.dailyLimitMinor || 0) / 100).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Group 2: Sign-In & Authorization */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between px-1">
-                  <p className="text-xs font-semibold text-[#6E6E73]">
-                    Sign-in &amp; Authorization
-                  </p>
-                  <span className="text-xs text-[#6E6E73]">
-                    {profile?.pinSet ? 'UPI PIN Active' : 'UPI PIN Not Set'}
-                  </span>
-                </div>
-
-                <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden">
-                  {/* Full Name */}
-                  <form
-                    onSubmit={handleSaveProfile}
-                    className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-[#1D1D1F]">Full Name</p>
-                      <p className="text-xs text-[#6E6E73] mt-0.5">
-                        Display name shown on your OrbitPay account and receipts.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2.5">
-                      <input
-                        type="text"
-                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-52"
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        required
-                      />
+            return (
+              <div className="space-y-7 max-w-4xl mx-auto">
+                {/* Group 1: OrbitPay Digital Account Summary */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between px-1 gap-3">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
+                      OrbitPay Digital Account Summary
+                    </p>
+                    <div className="flex items-center gap-3">
                       <button
-                        type="submit"
-                        disabled={savingProfile}
-                        className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold px-4 py-2 transition-colors"
+                        type="button"
+                        onClick={() => setActiveNav('account_details')}
+                        className="text-xs font-semibold text-[#0071E3] hover:underline"
                       >
-                        {savingProfile ? <Spinner size={13} /> : 'Update'}
+                        View Account Details
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleToggleSettingsEdit}
+                        className={`rounded-full text-xs font-semibold px-3.5 py-1 transition-colors ${
+                          isEditingSettings
+                            ? 'bg-[#1D1D1F] text-white hover:bg-[#333336]'
+                            : 'bg-[#0071E3] text-white hover:bg-[#0077ED]'
+                        }`}
+                      >
+                        {isEditingSettings ? 'Done' : 'Edit'}
                       </button>
                     </div>
-                  </form>
+                  </div>
 
-                  {/* Trusted Mobile Number */}
-                  <form
-                    onSubmit={handleSaveProfile}
-                    className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-[#1D1D1F]">Trusted Mobile Number</p>
-                      <p className="text-xs text-[#6E6E73] mt-0.5">
-                        Verified for bank KYC &amp; UPI activation.
-                      </p>
+                  <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden">
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">Account Holder</span>
+                      <span className="font-semibold text-[#1D1D1F]">{profile?.displayName || '—'}</span>
                     </div>
-                    <div className="flex items-center gap-2.5">
-                      <input
-                        type="tel"
-                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-52"
-                        placeholder="Enter 10-digit mobile number"
-                        value={editPhone}
-                        onChange={(e) => setEditPhone(e.target.value)}
-                      />
-                      <button
-                        type="submit"
-                        disabled={savingProfile}
-                        className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold px-5 py-2 transition-colors"
-                      >
-                        {savingProfile ? <Spinner size={13} color="white" /> : 'Update'}
-                      </button>
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">Registered Email</span>
+                      <span className="font-medium text-[#1D1D1F]">{profile?.email || '—'}</span>
                     </div>
-                  </form>
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">Linked Mobile Number</span>
+                      <span className="font-medium text-[#1D1D1F]">
+                        {currentPhone || 'Not linked yet'}
+                      </span>
+                    </div>
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">OrbitPay Payment ID</span>
+                      <span className="font-medium text-[#0071E3]">{profile?.paymentId || '—'}</span>
+                    </div>
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">Active UPI ID</span>
+                      <span className="font-medium text-[#059669]">
+                        {upiProfile?.upiId || 'Not created yet'}
+                      </span>
+                    </div>
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">Available Wallet Balance</span>
+                      <span className="font-semibold text-[#1D1D1F] tabular-nums">
+                        {wallet?.formattedBalance || '₹0.00'}
+                      </span>
+                    </div>
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">Per-Transaction Limit</span>
+                      <span className="font-semibold text-[#1D1D1F] tabular-nums">
+                        ₹{((wallet?.perTxnLimitMinor || 0) / 100).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <div className="px-6 py-3.5 flex items-center justify-between gap-4 text-sm">
+                      <span className="text-[#6E6E73]">Daily Settlement Limit</span>
+                      <span className="font-semibold text-[#1D1D1F] tabular-nums">
+                        ₹{((wallet?.dailyLimitMinor || 0) / 100).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+                </div>
 
-                  {/* 4-6 Digit UPI Transaction PIN */}
-                  <form
-                    onSubmit={handleSavePin}
-                    className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-[#1D1D1F]">
-                        UPI Transaction PIN
-                      </p>
-                      <p className="text-xs text-[#6E6E73] mt-0.5">
-                        {profile?.pinSet
-                          ? 'Authorizes instant transfers. Verify current PIN to change.'
-                          : 'Set a 4-6 digit PIN to authorize UPI payments & transfers.'}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      {profile?.pinSet && (
-                        <input
-                          type="password"
-                          maxLength={6}
-                          className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-32"
-                          placeholder="Current PIN"
-                          value={oldPin}
-                          onChange={(e) => setOldPin(e.target.value)}
-                          required
-                        />
+                {/* Group 2: Sign-In & Authorization */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between px-1">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
+                      Sign-in &amp; Authorization
+                    </p>
+                    <span className="text-xs text-[#6E6E73]">
+                      {isEditingSettings ? 'Edit Mode Active' : 'View Only'}
+                    </span>
+                  </div>
+
+                  <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden">
+                    {/* Full Name (permanently locked once set) */}
+                    <form
+                      onSubmit={handleSaveProfile}
+                      className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-[#1D1D1F]">Full Name</p>
+                        <p className="text-xs text-[#6E6E73] mt-0.5">
+                          {isNameLocked
+                            ? 'Permanently locked once set for KYC & receipt consistency.'
+                            : 'Display name shown on your OrbitPay account and receipts.'}
+                        </p>
+                      </div>
+                      {isNameLocked ? (
+                        <div className="inline-flex items-center gap-2 rounded-full bg-[#F5F5F7] px-4 py-2 text-xs font-semibold text-[#1D1D1F]">
+                          <Lock size={12} className="text-[#6E6E73]" />
+                          <span>{profile?.displayName}</span>
+                        </div>
+                      ) : isEditingSettings ? (
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="text"
+                            className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-52"
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            required
+                          />
+                          <button
+                            type="submit"
+                            disabled={savingProfile}
+                            className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold px-4 py-2 transition-colors"
+                          >
+                            {savingProfile ? <Spinner size={13} color="white" /> : 'Save'}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs font-medium text-[#6E6E73]">Not set yet</span>
                       )}
-                      <input
-                        type="password"
-                        maxLength={6}
-                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-32"
-                        placeholder="New PIN"
-                        value={newPin}
-                        onChange={(e) => setNewPin(e.target.value)}
-                        required
-                      />
-                      <button
-                        type="submit"
-                        disabled={savingPin}
-                        className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold px-5 py-2 transition-colors"
-                      >
-                        {savingPin ? (
-                          <Spinner size={13} color="white" />
-                        ) : profile?.pinSet ? (
-                          'Change PIN'
-                        ) : (
-                          'Set PIN'
-                        )}
-                      </button>
-                    </div>
-                  </form>
+                    </form>
 
-                  {/* Account Password */}
-                  <form
-                    onSubmit={handleChangePassword}
-                    className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-[#1D1D1F]">Account Password</p>
-                      <p className="text-xs text-[#6E6E73] mt-0.5">
-                        Sign-in credential for {profile?.email || 'your account'}.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <input
-                        type="password"
-                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-36"
-                        placeholder="Current Password"
-                        value={oldPass}
-                        onChange={(e) => setOldPass(e.target.value)}
-                        required
-                      />
-                      <input
-                        type="password"
-                        className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-36"
-                        placeholder="New Password"
-                        value={newPass}
-                        onChange={(e) => setNewPass(e.target.value)}
-                        required
-                      />
-                      <button
-                        type="submit"
-                        disabled={savingPass}
-                        className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold px-4 py-2 transition-colors"
+                    {/* Trusted Mobile Number (permanently locked once set) */}
+                    <form
+                      onSubmit={handleSaveProfile}
+                      className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-[#1D1D1F]">Trusted Mobile Number</p>
+                        <p className="text-xs text-[#6E6E73] mt-0.5">
+                          {isPhoneLocked
+                            ? 'Permanently locked once verified for bank KYC & UPI.'
+                            : 'Verified for bank KYC & UPI activation.'}
+                        </p>
+                      </div>
+                      {isPhoneLocked ? (
+                        <div className="inline-flex items-center gap-2 rounded-full bg-[#F5F5F7] px-4 py-2 text-xs font-semibold text-[#1D1D1F]">
+                          <Lock size={12} className="text-[#6E6E73]" />
+                          <span>{currentPhone}</span>
+                        </div>
+                      ) : isEditingSettings ? (
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="tel"
+                            className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-52"
+                            placeholder="Enter 10-digit mobile number"
+                            value={editPhone}
+                            onChange={(e) => setEditPhone(e.target.value)}
+                          />
+                          <button
+                            type="submit"
+                            disabled={savingProfile}
+                            className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold px-5 py-2 transition-colors"
+                          >
+                            {savingProfile ? <Spinner size={13} color="white" /> : 'Save'}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs font-medium text-[#6E6E73]">Not linked yet</span>
+                      )}
+                    </form>
+
+                    {/* Account Password */}
+                    <form
+                      onSubmit={handleChangePassword}
+                      className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-[#1D1D1F]">Account Password</p>
+                        <p className="text-xs text-[#6E6E73] mt-0.5">
+                          Sign-in credential for {profile?.email || 'your account'}.
+                        </p>
+                      </div>
+                      {isEditingSettings ? (
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <input
+                            type="password"
+                            className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-36"
+                            placeholder="Current Password"
+                            value={oldPass}
+                            onChange={(e) => setOldPass(e.target.value)}
+                            required
+                          />
+                          <input
+                            type="password"
+                            className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-36"
+                            placeholder="New Password"
+                            value={newPass}
+                            onChange={(e) => setNewPass(e.target.value)}
+                            required
+                          />
+                          <button
+                            type="submit"
+                            disabled={savingPass}
+                            className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold px-4 py-2 transition-colors"
+                          >
+                            {savingPass ? <Spinner size={13} /> : 'Update'}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs font-medium text-[#6E6E73]">••••••••</span>
+                      )}
+                    </form>
+                  </div>
+                </div>
+
+                {/* Group 3: Security (All 3 PINs: Account Security, ATM Card, UPI Payments) */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between px-1">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
+                      Security
+                    </p>
+                    <span className="text-xs text-[#6E6E73]">
+                      {[profile?.securityPinSet, profile?.atmPinSet, profile?.pinSet].filter(Boolean).length}/3 PINs Configured
+                    </span>
+                  </div>
+
+                  <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden">
+                    {[
+                      {
+                        key: 'security',
+                        title: 'Customer Portal Security PIN',
+                        desc: '4 or 6 digit Web Account Security PIN required to edit portal settings.',
+                        isSet: Boolean(profile?.securityPinSet),
+                        maxLength: 6,
+                        oldVal: oldSecurityPin,
+                        setOldVal: setOldSecurityPin,
+                        newVal: newSecurityPin,
+                        setNewVal: setNewSecurityPin,
+                        saving: savingSecurityPin,
+                        onSubmit: handleSaveSecurityPin,
+                        placeholderNew: '4 or 6 digits',
+                      },
+                      {
+                        key: 'atm',
+                        title: 'ATM Card PIN',
+                        desc: '4 digit PIN for ATM card withdrawals & POS security.',
+                        isSet: Boolean(profile?.atmPinSet),
+                        maxLength: 4,
+                        oldVal: oldAtmPin,
+                        setOldVal: setOldAtmPin,
+                        newVal: newAtmPin,
+                        setNewVal: setNewAtmPin,
+                        saving: savingAtmPin,
+                        onSubmit: handleSaveAtmPin,
+                        placeholderNew: '4 digits',
+                      },
+                      {
+                        key: 'upi',
+                        title: 'UPI Payments PIN',
+                        desc: '4 or 6 digit PIN to authorize UPI payments & instant transfers.',
+                        isSet: Boolean(profile?.pinSet),
+                        maxLength: 6,
+                        oldVal: oldPin,
+                        setOldVal: setOldPin,
+                        newVal: newPin,
+                        setNewVal: setNewPin,
+                        saving: savingPin,
+                        onSubmit: handleSavePin,
+                        placeholderNew: '4 or 6 digits',
+                      },
+                    ].map((pinItem) => (
+                      <form
+                        key={pinItem.key}
+                        onSubmit={pinItem.onSubmit}
+                        className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
                       >
-                        {savingPass ? <Spinner size={13} /> : 'Update'}
-                      </button>
+                        <div>
+                          <p className="text-sm font-semibold text-[#1D1D1F]">{pinItem.title}</p>
+                          <p className="text-xs text-[#6E6E73] mt-0.5">{pinItem.desc}</p>
+                        </div>
+                        {isEditingSettings ? (
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            {pinItem.isSet && (
+                              <input
+                                type="password"
+                                inputMode="numeric"
+                                maxLength={pinItem.maxLength}
+                                className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-32"
+                                placeholder="Current PIN"
+                                value={pinItem.oldVal}
+                                onChange={(e) => pinItem.setOldVal(e.target.value)}
+                                required
+                              />
+                            )}
+                            <input
+                              type="password"
+                              inputMode="numeric"
+                              maxLength={pinItem.maxLength}
+                              className="rounded-full bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-2 text-xs font-medium text-[#1D1D1F] w-32"
+                              placeholder={pinItem.placeholderNew}
+                              value={pinItem.newVal}
+                              onChange={(e) => pinItem.setNewVal(e.target.value)}
+                              required
+                            />
+                            <button
+                              type="submit"
+                              disabled={pinItem.saving}
+                              className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold px-5 py-2 transition-colors"
+                            >
+                              {pinItem.saving ? (
+                                <Spinner size={13} color="white" />
+                              ) : pinItem.isSet ? (
+                                'Update PIN'
+                              ) : (
+                                'Set PIN'
+                              )}
+                            </button>
+                          </div>
+                        ) : (
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                              pinItem.isSet
+                                ? 'bg-[#ECFDF5] text-[#059669]'
+                                : 'bg-[#F5F5F7] text-[#6E6E73]'
+                            }`}
+                          >
+                            {pinItem.isSet ? 'Configured' : 'Not Set'}
+                          </span>
+                        )}
+                      </form>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Group 4: UPI Settings */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between px-1">
+                    <p className="text-xs font-semibold text-[#6E6E73]">
+                      UPI Settings
+                    </p>
+                    <span className="text-xs text-[#6E6E73]">
+                      {profile?.pinSet ? 'UPI PIN Active' : 'UPI PIN Not Set'}
+                    </span>
+                  </div>
+
+                  <div className="bg-white rounded-[24px] shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-black/[0.04] divide-y divide-black/[0.06] overflow-hidden">
+                    {/* UPI ID & Activation */}
+                    <div className="px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-semibold text-[#1D1D1F]">UPI Handle (VPA)</p>
+                        <p className="text-xs text-[#6E6E73] mt-0.5">
+                          {upiProfile?.upiId
+                            ? 'Active UPI ID used for instant transfers and QR payments.'
+                            : 'Create your UPI ID to send and receive instant payments.'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        {upiProfile?.upiId ? (
+                          <>
+                            <span className="rounded-full bg-[#ECFDF5] text-[#059669] text-xs font-semibold px-3.5 py-1.5">
+                              {upiProfile.upiId}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={handleCopyUpi}
+                              className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold px-3.5 py-1.5 inline-flex items-center gap-1.5 transition-colors"
+                            >
+                              <Copy size={12} />
+                              <span>Copy</span>
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-xs font-medium text-[#6E6E73]">Not created yet</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setActiveNav('upi')}
+                          className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold px-4 py-1.5 transition-colors"
+                        >
+                          {upiProfile?.upiId ? 'Manage UPI' : 'Setup UPI ID'}
+                        </button>
+                      </div>
                     </div>
-                  </form>
+
+                    {/* Linked Primary Bank Account */}
+                    <div className="px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-semibold text-[#1D1D1F]">Default UPI Bank Account</p>
+                        <p className="text-xs text-[#6E6E73] mt-0.5">
+                          Primary verified bank account linked to your UPI profile.
+                        </p>
+                      </div>
+                      <span className="text-xs font-semibold text-[#1D1D1F]">
+                        {primaryAccount
+                          ? `${primaryAccount.bankName} (•••• ${String(primaryAccount.accountNumber || '').slice(-4)})`
+                          : 'No approved bank account'}
+                      </span>
+                    </div>
+
+                    {/* UPI Transfer Limits */}
+                    <div className="px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-semibold text-[#1D1D1F]">UPI Transfer Limits</p>
+                        <p className="text-xs text-[#6E6E73] mt-0.5">
+                          Per-transaction and daily settlement caps applied to UPI transfers.
+                        </p>
+                      </div>
+                      <span className="text-xs font-semibold text-[#1D1D1F] tabular-nums">
+                        ₹{((wallet?.perTxnLimitMinor || 0) / 100).toLocaleString('en-IN')} / txn • ₹
+                        {((wallet?.dailyLimitMinor || 0) / 100).toLocaleString('en-IN')} / day
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )
+          })()}
         </main>
       </div>
+
+      {/* ─── VERIFY ACCOUNT SECURITY PIN MODAL (UNLOCK SETTINGS EDIT) ───────── */}
+      {showEditPinModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white rounded-[28px] max-w-md w-full overflow-hidden border border-black/[0.06] shadow-[0_24px_60px_rgba(0,0,0,0.18)]">
+            <div className="px-6 py-5 border-b border-black/[0.06] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#1D1D1F]">
+                  <Lock size={15} />
+                </span>
+                <div>
+                  <h2 className="text-base font-bold tracking-tight text-[#1D1D1F]">
+                    Verify Account Security PIN
+                  </h2>
+                  <p className="text-xs text-[#6E6E73]">
+                    Enter your 4 or 6 digit Account Security PIN to edit settings.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowEditPinModal(false)}
+                className="w-8 h-8 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] flex items-center justify-center transition-colors"
+                aria-label="Close"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <form onSubmit={handleVerifyUnlockPin} className="p-6 space-y-4">
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                autoFocus
+                className="w-full rounded-2xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-3 text-center text-base font-semibold tracking-[0.35em] text-[#1D1D1F]"
+                placeholder="••••••"
+                value={editUnlockPin}
+                onChange={(e) => setEditUnlockPin(e.target.value)}
+                required
+              />
+              <div className="flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowEditPinModal(false)}
+                  className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold py-2.5 px-5 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={verifyingUnlockPin}
+                  className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-xs font-semibold py-2.5 px-6 inline-flex items-center gap-2 transition-colors"
+                >
+                  {verifyingUnlockPin ? <Spinner size={14} color="white" /> : 'Unlock Edit'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ─── APPLY FOR BANK ACCOUNT MODAL (APPLE.COM STYLE) ─────────────────── */}
       {selectedBank && (

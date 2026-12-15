@@ -29,6 +29,12 @@ public class User {
     @Column(name = "pin_hash")
     private String pinHash;
 
+    @Column(name = "security_pin_hash")
+    private String securityPinHash;
+
+    @Column(name = "atm_pin_hash")
+    private String atmPinHash;
+
     @Column(name = "pin_failed_attempts", nullable = false)
     private int pinFailedAttempts = 0;
 
@@ -61,6 +67,14 @@ public class User {
 
     public boolean isPinSet() {
         return this.pinHash != null && !this.pinHash.isBlank();
+    }
+
+    public boolean isSecurityPinSet() {
+        return this.securityPinHash != null && !this.securityPinHash.isBlank();
+    }
+
+    public boolean isAtmPinSet() {
+        return this.atmPinHash != null && !this.atmPinHash.isBlank();
     }
 
     public boolean isPinLocked() {
@@ -171,6 +185,22 @@ public class User {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getSecurityPinHash() {
+        return securityPinHash;
+    }
+
+    public void setSecurityPinHash(String securityPinHash) {
+        this.securityPinHash = securityPinHash;
+    }
+
+    public String getAtmPinHash() {
+        return atmPinHash;
+    }
+
+    public void setAtmPinHash(String atmPinHash) {
+        this.atmPinHash = atmPinHash;
     }
 }
 

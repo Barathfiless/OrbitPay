@@ -15,6 +15,8 @@ public record UserProfileResponse(
         UserRole role,
         UserStatus status,
         boolean pinSet,
+        boolean securityPinSet,
+        boolean atmPinSet,
         boolean pinLocked,
         Instant pinLockedUntil,
         Instant createdAt
@@ -29,6 +31,8 @@ public record UserProfileResponse(
                 user.getRole(),
                 user.getStatus(),
                 user.isPinSet(),
+                user.isSecurityPinSet(),
+                user.isAtmPinSet(),
                 user.isPinLocked(),
                 user.getPinLockedUntil(),
                 user.getCreatedAt()

@@ -114,9 +114,8 @@ function UpiBankSelectList({ banks, selectedBankId, onSelect }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className={`w-full rounded-xl bg-[#F5F5F7] border px-4 py-2.5 text-sm text-[#1D1D1F] flex items-center justify-between gap-3 transition-colors ${
-          open ? 'bg-white border-[#0071E3]' : 'border-transparent hover:bg-[#ECECEE]'
-        }`}
+        className={`w-full rounded-xl bg-[#F5F5F7] border px-4 py-2.5 text-sm text-[#1D1D1F] flex items-center justify-between gap-3 transition-colors ${open ? 'bg-white border-[#0071E3]' : 'border-transparent hover:bg-[#ECECEE]'
+          }`}
       >
         {selected ? (
           <span className="flex items-center gap-2.5 min-w-0">
@@ -128,9 +127,8 @@ function UpiBankSelectList({ banks, selectedBankId, onSelect }) {
         )}
         <ChevronDown
           size={16}
-          className={`text-[#6E6E73] flex-shrink-0 transition-transform duration-150 ${
-            open ? 'rotate-180' : ''
-          }`}
+          className={`text-[#6E6E73] flex-shrink-0 transition-transform duration-150 ${open ? 'rotate-180' : ''
+            }`}
         />
       </button>
 
@@ -146,20 +144,18 @@ function UpiBankSelectList({ banks, selectedBankId, onSelect }) {
                   onSelect(bank.bankId)
                   setOpen(false)
                 }}
-                className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
-                  active
-                    ? 'bg-[#0071E3] text-white'
-                    : 'text-[#1D1D1F] hover:bg-[#F5F5F7]'
-                }`}
+                className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${active
+                  ? 'bg-[#0071E3] text-white'
+                  : 'text-[#1D1D1F] hover:bg-[#F5F5F7]'
+                  }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <BankLogoBadge bankName={bank.bankName} size={32} />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold truncate">{bank.bankName}</span>
                     <span
-                      className={`block text-xs truncate ${
-                        active ? 'text-white/80' : 'text-[#6E6E73]'
-                      }`}
+                      className={`block text-xs truncate ${active ? 'text-white/80' : 'text-[#6E6E73]'
+                        }`}
                     >
                       {bank.organizationEmail}
                     </span>
@@ -169,6 +165,74 @@ function UpiBankSelectList({ banks, selectedBankId, onSelect }) {
               </button>
             )
           })}
+        </div>
+      )}
+      {/* ─── ENTER UPI PIN MODAL (TRIGGERED ON PAY NOW) ─────────────────────── */}
+      {showQuickPinModal && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/45 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setShowQuickPinModal(false)}
+        >
+          <div
+            className="bg-white rounded-[28px] max-w-sm w-full overflow-hidden border border-black/[0.06] shadow-[0_24px_64px_rgba(0,0,0,0.22)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-5 border-b border-black/[0.06] flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold tracking-tight text-[#1D1D1F]">
+                  Enter UPI Payments PIN
+                </h3>
+                <p className="text-xs text-[#6E6E73] mt-0.5">
+                  Authorize ₹{Number(quickAmount || 0).toLocaleString('en-IN')} to{' '}
+                  {resolvedPeer?.displayName || quickRecipient}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowQuickPinModal(false)
+                  setQuickPin('')
+                }}
+                className="w-8 h-8 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] flex items-center justify-center transition-colors"
+                aria-label="Close"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmQuickPayWithPin} className="p-6 space-y-4">
+              <input
+                type="password"
+                inputMode="numeric"
+                autoComplete="new-password"
+                maxLength={6}
+                autoFocus
+                className="w-full rounded-2xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-3 text-center text-lg font-semibold tracking-[0.35em] text-[#1D1D1F]"
+                placeholder="••••••"
+                value={quickPin}
+                onChange={(e) => setQuickPin(e.target.value.replace(/[^0-9]/g, ''))}
+                required
+              />
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowQuickPinModal(false)
+                    setQuickPin('')
+                  }}
+                  className="flex-1 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold py-2.5 px-4 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingQuick}
+                  className="flex-1 rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-xs font-semibold py-2.5 px-4 inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  {submittingQuick ? <Spinner size={15} color="white" /> : 'Confirm & Pay'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
@@ -227,6 +291,7 @@ export default function GpayUpiView({
   const [quickAmount, setQuickAmount] = useState('')
   const [quickNote, setQuickNote] = useState('')
   const [quickPin, setQuickPin] = useState('')
+  const [showQuickPinModal, setShowQuickPinModal] = useState(false)
   const [submittingQuick, setSubmittingQuick] = useState(false)
   const [qrInputText, setQrInputText] = useState('')
 
@@ -315,7 +380,7 @@ export default function GpayUpiView({
         }
         getUpiContacts()
           .then((list) => Array.isArray(list) && setContacts(list))
-          .catch(() => {})
+          .catch(() => { })
       },
       onTransfer: (evt) => {
         if (activePeer?.userId && evt?.peerUserId === activePeer.userId) {
@@ -323,7 +388,7 @@ export default function GpayUpiView({
         }
         getUpiContacts()
           .then((list) => Array.isArray(list) && setContacts(list))
-          .catch(() => {})
+          .catch(() => { })
         onDataChanged?.()
       },
       onMoneyRequest: (evt) => {
@@ -332,7 +397,7 @@ export default function GpayUpiView({
         }
         getUpiContacts()
           .then((list) => Array.isArray(list) && setContacts(list))
-          .catch(() => {})
+          .catch(() => { })
       },
     })
 
@@ -395,7 +460,7 @@ export default function GpayUpiView({
       setThreadItems((prev) => [...prev, sent])
       setChatText('')
       notifyPortalNotificationsUpdated()
-      getUpiContacts().then((c) => setContacts(Array.isArray(c) ? c : [])).catch(() => {})
+      getUpiContacts().then((c) => setContacts(Array.isArray(c) ? c : [])).catch(() => { })
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to send message')
     } finally {
@@ -539,32 +604,24 @@ export default function GpayUpiView({
       toast.error('Enter valid amount (minimum ₹1.00)')
       return
     }
-    if (quickModal === 'pay' && (!quickPin || quickPin.length < 4)) {
-      toast.error('Enter your 4-6 digit transaction PIN')
+    if (quickModal === 'pay') {
+      if (!profile?.pinSet) {
+        toast.error('UPI PIN is not set. Set your UPI Payments PIN in Settings before sending money.')
+        return
+      }
+      setQuickPin('')
+      setShowQuickPinModal(true)
       return
     }
     setSubmittingQuick(true)
     try {
       const amountMinor = Math.round(amt * 100)
-      if (quickModal === 'pay') {
-        await payViaUpi(
-          {
-            recipient: quickRecipient.trim(),
-            amountMinor,
-            note: quickNote.trim() || 'OrbitPay UPI Payment',
-            pin: quickPin,
-          },
-          generateUUID()
-        )
-        toast.success(`₹${amt.toLocaleString('en-IN')} paid via UPI`)
-      } else {
-        await requestViaUpi({
-          recipient: quickRecipient.trim(),
-          amountMinor,
-          note: quickNote.trim() || 'OrbitPay UPI Collect Request',
-        })
-        toast.success(`Collect request for ₹${amt.toLocaleString('en-IN')} sent`)
-      }
+      await requestViaUpi({
+        recipient: quickRecipient.trim(),
+        amountMinor,
+        note: quickNote.trim() || 'OrbitPay UPI Collect Request',
+      })
+      toast.success(`Collect request for ₹${amt.toLocaleString('en-IN')} sent`)
       setQuickModal(null)
       setQuickRecipient('')
       setResolvedPeer(null)
@@ -577,6 +634,49 @@ export default function GpayUpiView({
       onDataChanged?.()
     } catch (err) {
       toast.error(err.response?.data?.message || 'UPI transaction failed')
+    } finally {
+      setSubmittingQuick(false)
+    }
+  }
+
+  const handleConfirmQuickPayWithPin = async (e) => {
+    e.preventDefault()
+    if (!profile?.pinSet) {
+      toast.error('UPI PIN is not set. Set your UPI Payments PIN in Settings first.')
+      setShowQuickPinModal(false)
+      return
+    }
+    if (!/^(\d{4}|\d{6})$/.test(quickPin)) {
+      toast.error('Enter your 4 or 6 digit UPI PIN')
+      return
+    }
+    const amt = parseFloat(quickAmount)
+    setSubmittingQuick(true)
+    try {
+      const amountMinor = Math.round(amt * 100)
+      await payViaUpi(
+        {
+          recipient: quickRecipient.trim(),
+          amountMinor,
+          note: quickNote.trim() || 'OrbitPay UPI Payment',
+          pin: quickPin,
+        },
+        generateUUID()
+      )
+      toast.success(`₹${amt.toLocaleString('en-IN')} paid via UPI`)
+      setShowQuickPinModal(false)
+      setQuickModal(null)
+      setQuickRecipient('')
+      setResolvedPeer(null)
+      setQuickAmount('')
+      setQuickNote('')
+      setQuickPin('')
+      notifyPortalNotificationsUpdated()
+      loadUpiState()
+      if (activePeer?.userId) loadThread(activePeer.userId)
+      onDataChanged?.()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'UPI payment failed')
     } finally {
       setSubmittingQuick(false)
     }
@@ -806,11 +906,10 @@ export default function GpayUpiView({
                 key={tab.id}
                 type="button"
                 onClick={() => setSubTab(tab.id)}
-                className={`inline-flex items-center gap-2 rounded-lg pl-2 pr-4 py-1.5 text-xs font-semibold transition-all ${
-                  active
-                    ? 'bg-white text-[#1D1D1F] shadow-sm'
-                    : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                }`}
+                className={`inline-flex items-center gap-2 rounded-lg pl-2 pr-4 py-1.5 text-xs font-semibold transition-all ${active
+                  ? 'bg-white text-[#1D1D1F] shadow-sm'
+                  : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                  }`}
               >
                 <span className="w-5 h-5 rounded-md border-[1.5px] border-current/70 flex items-center justify-center">
                   <Icon size={11} strokeWidth={2.1} />
@@ -875,9 +974,8 @@ export default function GpayUpiView({
                           setActivePeer(c)
                           setComposerMode(null)
                         }}
-                        className={`w-full text-left px-4 py-3.5 flex items-center gap-3 transition-colors ${
-                          selected ? 'bg-[#F5F5F7]' : 'bg-white hover:bg-[#F5F5F7]/70'
-                        }`}
+                        className={`w-full text-left px-4 py-3.5 flex items-center gap-3 transition-colors ${selected ? 'bg-[#F5F5F7]' : 'bg-white hover:bg-[#F5F5F7]/70'
+                          }`}
                       >
                         <div
                           className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${avatarTone(
@@ -992,17 +1090,15 @@ export default function GpayUpiView({
                           return (
                             <div key={item.id} className={`flex ${alignClass}`}>
                               <div
-                                className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
-                                  item.fromMe
-                                    ? 'bg-[#0071E3] text-white rounded-br-sm'
-                                    : 'bg-white text-[#111827] border border-[#E5E7EB] rounded-bl-sm'
-                                }`}
+                                className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${item.fromMe
+                                  ? 'bg-[#0071E3] text-white rounded-br-sm'
+                                  : 'bg-white text-[#111827] border border-[#E5E7EB] rounded-bl-sm'
+                                  }`}
                               >
                                 <p className="leading-relaxed">{item.text}</p>
                                 <p
-                                  className={`text-[11px] mt-1 text-right ${
-                                    item.fromMe ? 'text-white/70' : 'text-[#6B7280]'
-                                  }`}
+                                  className={`text-[11px] mt-1 text-right ${item.fromMe ? 'text-white/70' : 'text-[#6B7280]'
+                                    }`}
                                 >
                                   {formatTime(item.createdAt)}
                                 </p>
@@ -1055,13 +1151,12 @@ export default function GpayUpiView({
                                   {item.fromMe ? 'You requested' : 'Requested from you'}
                                 </span>
                                 <span
-                                  className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                                    item.status === 'APPROVED'
-                                      ? 'bg-[#ECFDF5] text-[#059669]'
-                                      : item.status === 'DECLINED'
+                                  className={`text-xs font-semibold px-2 py-0.5 rounded-full ${item.status === 'APPROVED'
+                                    ? 'bg-[#ECFDF5] text-[#059669]'
+                                    : item.status === 'DECLINED'
                                       ? 'bg-[#FEF2F2] text-[#DC2626]'
                                       : 'bg-[#FFFBEB] text-[#B45309]'
-                                  }`}
+                                    }`}
                                 >
                                   {item.status}
                                 </span>
@@ -1079,6 +1174,8 @@ export default function GpayUpiView({
                                 <div className="space-y-2 pt-1">
                                   <input
                                     type="password"
+                                    inputMode="numeric"
+                                    autoComplete="new-password"
                                     maxLength={6}
                                     className="input-field py-2 text-sm"
                                     placeholder="Enter 4-6 digit PIN"
@@ -1276,11 +1373,10 @@ export default function GpayUpiView({
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                          isSent
-                            ? 'bg-[#FEF2F2] text-[#DC2626]'
-                            : 'bg-[#ECFDF5] text-[#059669]'
-                        }`}
+                        className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${isSent
+                          ? 'bg-[#FEF2F2] text-[#DC2626]'
+                          : 'bg-[#ECFDF5] text-[#059669]'
+                          }`}
                       >
                         {isSent ? <ArrowUpRight size={18} /> : <ArrowDownLeft size={18} />}
                       </div>
@@ -1297,9 +1393,8 @@ export default function GpayUpiView({
 
                     <div className="flex items-center gap-4">
                       <span
-                        className={`text-base font-bold tabular-nums ${
-                          isSent ? 'text-[#111827]' : 'text-[#059669]'
-                        }`}
+                        className={`text-base font-bold tabular-nums ${isSent ? 'text-[#111827]' : 'text-[#059669]'
+                          }`}
                       >
                         {isSent ? '-' : '+'}
                         {tx.formattedAmount}
@@ -1497,8 +1592,8 @@ export default function GpayUpiView({
                 {quickModal === 'scan'
                   ? 'Scan or Decode UPI QR'
                   : quickModal === 'request'
-                  ? 'Request Money via UPI'
-                  : 'Pay via UPI ID or Phone'}
+                    ? 'Request Money via UPI'
+                    : 'Pay via UPI ID or Phone'}
               </h3>
               <button
                 type="button"
@@ -1554,7 +1649,7 @@ export default function GpayUpiView({
               </div>
             ) : (
               <form onSubmit={handleQuickSubmit} className="p-6 space-y-4">
-                <div>
+                <div className="relative">
                   <label className="text-xs font-semibold text-[#6E6E73] block mb-1.5">
                     Recipient UPI ID, Phone, or Email
                   </label>
@@ -1562,7 +1657,7 @@ export default function GpayUpiView({
                     <input
                       type="text"
                       className="input-field flex-1 text-sm bg-[#F5F5F7] border-transparent focus:bg-white rounded-xl"
-                      placeholder="e.g. priya.4321@okhdfc or phone number"
+                      placeholder="Type name, UPI ID, phone, or email..."
                       value={quickRecipient}
                       onChange={(e) => {
                         setQuickRecipient(e.target.value)
@@ -1575,14 +1670,112 @@ export default function GpayUpiView({
                       onClick={() => handleResolveRecipient()}
                       className="rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] disabled:opacity-50 text-[#1D1D1F] text-xs font-semibold px-4 py-2 transition-colors"
                     >
-                      Verify
+                      {resolvingPeer ? '...' : 'Verify'}
                     </button>
                   </div>
+
+                  {/* Live UPI Account Suggestions while typing */}
+                  {!resolvedPeer && quickRecipient.trim().length > 0 && (() => {
+                    const q = quickRecipient.trim().toLowerCase()
+                    const suggestions = contacts
+                      .filter((c) =>
+                        [c.displayName, c.upiId, c.phoneNumber, c.email, c.paymentId]
+                          .filter(Boolean)
+                          .some((field) => String(field).toLowerCase().includes(q))
+                      )
+                      .slice(0, 6)
+                    if (suggestions.length === 0) return null
+                    return (
+                      <div className="mt-2 rounded-2xl bg-white border border-black/[0.08] shadow-[0_12px_32px_rgba(0,0,0,0.12)] divide-y divide-black/[0.06] max-h-56 overflow-y-auto no-scrollbar">
+                        {suggestions.map((c) => {
+                          const initials = (c.displayName || 'U')
+                            .split(/\s+/)
+                            .map((w) => w[0])
+                            .join('')
+                            .slice(0, 2)
+                            .toUpperCase()
+                          return (
+                            <button
+                              key={c.userId}
+                              type="button"
+                              onClick={() => {
+                                setQuickRecipient(c.upiId || c.phoneNumber || c.email || c.paymentId)
+                                setResolvedPeer({
+                                  userId: c.userId,
+                                  displayName: c.displayName,
+                                  email: c.email,
+                                  paymentId: c.paymentId,
+                                  upiId: c.upiId,
+                                  bankName: c.bankName,
+                                  avatarUrl: c.avatarUrl,
+                                })
+                              }}
+                              className="w-full px-3.5 py-2.5 flex items-center gap-3 text-left hover:bg-[#F5F5F7] transition-colors"
+                            >
+                              {c.avatarUrl ? (
+                                <img
+                                  src={c.avatarUrl}
+                                  alt={c.displayName}
+                                  className="w-9 h-9 rounded-full object-cover border border-black/[0.08] flex-shrink-0"
+                                />
+                              ) : (
+                                <span className="w-9 h-9 rounded-full bg-[#0071E3]/10 text-[#0071E3] text-xs font-bold flex items-center justify-center flex-shrink-0">
+                                  {initials}
+                                </span>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-semibold text-[#1D1D1F] truncate">
+                                  {c.displayName}
+                                </p>
+                                <p className="text-[11px] text-[#6E6E73] truncate">
+                                  {c.upiId || c.paymentId}
+                                  {c.phoneNumber ? ` • ${c.phoneNumber}` : ''}
+                                </p>
+                              </div>
+                              {c.bankName && (
+                                <span className="text-[10px] font-medium text-[#6E6E73] bg-[#F5F5F7] px-2 py-0.5 rounded-full flex-shrink-0">
+                                  {c.bankName}
+                                </span>
+                              )}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )
+                  })()}
+
+                  {/* Verified Recipient Card with Profile Picture + UPI Account Name */}
                   {resolvedPeer && (
-                    <div className="mt-2 p-2.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-xs text-[#047857]">
-                      Verified: <strong>{resolvedPeer.displayName}</strong> (
-                      {resolvedPeer.upiId || resolvedPeer.paymentId})
-                      {resolvedPeer.bankName ? ` • ${resolvedPeer.bankName}` : ''}
+                    <div className="mt-2.5 p-3.5 rounded-2xl bg-[#F5F5F7] border border-black/[0.06] flex items-center gap-3">
+                      {resolvedPeer.avatarUrl ? (
+                        <img
+                          src={resolvedPeer.avatarUrl}
+                          alt={resolvedPeer.displayName}
+                          className="w-10 h-10 rounded-full object-cover border border-black/[0.08] flex-shrink-0 shadow-sm"
+                        />
+                      ) : (
+                        <span className="w-10 h-10 rounded-full bg-[#0071E3] text-white text-xs font-bold flex items-center justify-center flex-shrink-0 shadow-sm">
+                          {(resolvedPeer.displayName || 'U')
+                            .split(/\s+/)
+                            .map((w) => w[0])
+                            .join('')
+                            .slice(0, 2)
+                            .toUpperCase()}
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-bold text-[#1D1D1F] truncate">
+                          {resolvedPeer.displayName}
+                        </p>
+                        <p className="text-xs text-[#6E6E73] truncate">
+                          {resolvedPeer.upiId || resolvedPeer.paymentId}
+                          {resolvedPeer.bankName ? ` • ${resolvedPeer.bankName}` : ''}
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white border border-black/[0.06] shadow-xs text-[#0071E3] text-[11px] font-semibold px-2.5 py-1 flex-shrink-0">
+                        <CheckCircle2 size={12} strokeWidth={2.4} />
+                        <span>Verified</span>
+                      </span>
                     </div>
                   )}
                 </div>
@@ -1616,23 +1809,6 @@ export default function GpayUpiView({
                   />
                 </div>
 
-                {quickModal === 'pay' && (
-                  <div>
-                    <label className="text-xs font-semibold text-[#6E6E73] block mb-1.5">
-                      Transaction PIN
-                    </label>
-                    <input
-                      type="password"
-                      maxLength={6}
-                      className="input-field bg-[#F5F5F7] border-transparent focus:bg-white rounded-xl"
-                      placeholder="Enter 4-6 digit PIN"
-                      value={quickPin}
-                      onChange={(e) => setQuickPin(e.target.value)}
-                      required
-                    />
-                  </div>
-                )}
-
                 <div className="flex gap-2.5 pt-2">
                   <button
                     type="button"
@@ -1657,6 +1833,74 @@ export default function GpayUpiView({
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+      {/* ─── ENTER UPI PIN MODAL (TRIGGERED ON PAY NOW) ─────────────────────── */}
+      {showQuickPinModal && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/45 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setShowQuickPinModal(false)}
+        >
+          <div
+            className="bg-white rounded-[28px] max-w-sm w-full overflow-hidden border border-black/[0.06] shadow-[0_24px_64px_rgba(0,0,0,0.22)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-5 border-b border-black/[0.06] flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold tracking-tight text-[#1D1D1F]">
+                  Enter UPI Payments PIN
+                </h3>
+                <p className="text-xs text-[#6E6E73] mt-0.5">
+                  Authorize ₹{Number(quickAmount || 0).toLocaleString('en-IN')} to{' '}
+                  {resolvedPeer?.displayName || quickRecipient}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowQuickPinModal(false)
+                  setQuickPin('')
+                }}
+                className="w-8 h-8 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] flex items-center justify-center transition-colors"
+                aria-label="Close"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmQuickPayWithPin} className="p-6 space-y-4">
+              <input
+                type="password"
+                inputMode="numeric"
+                autoComplete="new-password"
+                maxLength={6}
+                autoFocus
+                className="w-full rounded-2xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] focus:outline-none px-4 py-3 text-center text-lg font-semibold tracking-[0.35em] text-[#1D1D1F]"
+                placeholder="••••••"
+                value={quickPin}
+                onChange={(e) => setQuickPin(e.target.value.replace(/[^0-9]/g, ''))}
+                required
+              />
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowQuickPinModal(false)
+                    setQuickPin('')
+                  }}
+                  className="flex-1 rounded-full bg-[#ECECEE] hover:bg-[#E2E2E7] text-[#1D1D1F] text-xs font-semibold py-2.5 px-4 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingQuick}
+                  className="flex-1 rounded-full bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-xs font-semibold py-2.5 px-4 inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  {submittingQuick ? <Spinner size={15} color="white" /> : 'Confirm & Pay'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
